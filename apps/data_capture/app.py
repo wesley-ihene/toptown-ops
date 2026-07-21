@@ -25,7 +25,7 @@ from .domain import (
     validate_staff_performance,
 )
 from .exporter import csv_zip, tabular_reports, xlsx_workbook
-from .master_data import MasterData
+from .master_data import MasterData, add_staff_performance_service_sections
 from .pipeline import PipelineDispatcher
 
 FORM_PERMISSIONS = {
@@ -119,6 +119,18 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
         click.echo(f"Imported {summary['inserted']} staff; {summary['existing']} already existed.")
+
+    @app.cli.command("add-service-sections")
+    def add_service_sections() -> None:
+        """Idempotently add Staff Performance service sections to every branch."""
+
+        try:
+            summary = add_staff_performance_service_sections(Path(app.config["REPO_ROOT"]))
+        except (FileNotFoundError, ValueError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(
+            "Added " + ", ".join(f"{branch}: {count}" for branch, count in summary.items()) + "."
+        )
 
     @app.before_request
     def load_identity_and_check_csrf() -> Response | None:
@@ -242,6 +254,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             abort(400, "A branch-bound account or correction target is required.")
         roster = masters.staff(branch)
         sections = masters.sections(branch)
+        section_choices = masters.section_choices(branch)
         products = masters.products()
         supervisors = store.active_supervisors(branch, include_user=g.user["user_id"])
         context = {
@@ -249,6 +262,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             "branch": branch,
             "roster": roster,
             "sections": sections,
+            "section_choices": section_choices,
             "products": products,
             "supervisors": supervisors,
             "staff_roles": sorted(STAFF_ROLES),

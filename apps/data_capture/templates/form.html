@@ -54,8 +54,8 @@
   <section class="panel"><h2>Staff rows</h2><div class="repeat-list" data-list="staff">
     <article class="repeat-row staff-row"><div class="row-heading"><strong>Staff <span class="row-number">1</span></strong><button class="danger remove-row" type="button">Remove</button></div>
       <label>Staff Name<select name="staff_name" required><option value="">Select staff</option>{% for person in roster %}<option>{{ person }}</option>{% endfor %}</select></label>
-      <label>Section<select name="section" required><option value="">Select product section</option>{% for section in sections %}<option>{{ section }}</option>{% endfor %}</select></label>
-      <label>Role<select name="staff_role" required>{% for role in staff_roles %}<option>{{ role }}</option>{% endfor %}</select></label>
+      <label>Role<select name="staff_role" required>{% for role in staff_roles %}<option {% if role in ['door guard (main)', 'door guard (small)'] %}data-default-section="door"{% elif role in ['pricing room', 'pricing clerk'] %}data-default-section="pricing_room"{% endif %}>{{ role }}</option>{% endfor %}</select></label>
+      <label>Section<select name="section" required><option value="">Select section</option>{% for section in section_choices %}<option value="{{ section.canonical }}">{{ section.label }}</option>{% endfor %}</select></label>
       <label>Total Items Moved<input class="items-moved" name="items_moved" type="number" min="0" step="1" inputmode="numeric" required></label>
       <label>Assisting<input class="assisting" name="assisting" type="number" min="0" step="1" inputmode="numeric" required></label>
     </article>

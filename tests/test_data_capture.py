@@ -10,6 +10,7 @@ from zipfile import ZipFile
 from io import BytesIO
 
 import pytest
+import yaml
 
 from apps.data_capture.app import create_app
 from apps.data_capture.db import CaptureStore
@@ -18,9 +19,14 @@ from apps.data_capture.domain import (
     validate_attendance,
     validate_bales,
     validate_sales,
+    validate_staff_performance,
 )
 from apps.data_capture.exporter import tabular_reports, xlsx_workbook
-from apps.data_capture.master_data import MasterData
+from apps.data_capture.master_data import (
+    MasterData,
+    SERVICE_SECTION_BRANCHES,
+    add_staff_performance_service_sections,
+)
 
 
 @pytest.fixture()
@@ -36,7 +42,14 @@ def capture_app(tmp_path):
         "products:\n  - name: Premium Bale\n", encoding="utf-8"
     )
     (tmp_path / "config" / "sections" / "waigani.yaml").write_text(
-        "sections:\n  hr_performance:\n    - Ladies\n    - Mens\n", encoding="utf-8"
+        "sections:\n  hr_performance:\n    - Ladies\n    - Mens\n"
+        "    - canonical: door\n      label: Doorman / Door Woman\n"
+        "      section_type: service\n"
+        "      description: Watches over the entrance. Covers both Main Door and Small Door posts.\n"
+        "    - canonical: pricing_room\n      label: Pricing Room\n"
+        "      section_type: service\n"
+        '      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."\n',
+        encoding="utf-8",
     )
     (tmp_path / "STAFF" / "master_staff_list.md").write_text(
         "# Staff\n\n## waigani\n\n| Staff Name | Active |\n| --- | --- |\n"
@@ -189,6 +202,135 @@ def test_attendance_is_roster_complete_and_bales_flag_unknown_products():
     )
     assert bales.lines[0]["item_resolved"] is False
     assert "not resolved" in bales.warnings[0]
+
+
+def test_staff_performance_service_sections_are_valid_and_section_stays_strict():
+    report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [
+                {
+                    "staff_name": "Main Guard",
+                    "section": "door",
+                    "role": "door guard (main)",
+                    "items_moved": "0",
+                    "assisting": "0",
+                },
+                {
+                    "staff_name": "Pricing Assistant",
+                    "section": "pricing_room",
+                    "role": "pricing room",
+                    "items_moved": "0",
+                    "assisting": "7",
+                },
+            ],
+        },
+        roster=["Main Guard", "Pricing Assistant"],
+        sections=["Ladies", "door", "pricing_room"],
+    )
+    assert [line["section"] for line in report.lines] == ["door", "pricing_room"]
+
+    base_row = {
+        "staff_name": "Seller",
+        "role": "cashier",
+        "items_moved": "1",
+        "assisting": "0",
+    }
+    for section in ("", "not_a_section"):
+        with pytest.raises(SubmissionError, match="Staff row 1 section"):
+            validate_staff_performance(
+                {
+                    "report_date": date.today().isoformat(),
+                    "staff": [{**base_row, "section": section}],
+                },
+                roster=["Seller"],
+                sections=["Ladies", "door", "pricing_room"],
+            )
+
+
+def test_service_section_importer_is_uniform_append_only_and_idempotent(tmp_path):
+    originals = {}
+    section_root = tmp_path / "config" / "sections"
+    section_root.mkdir(parents=True)
+    for branch in SERVICE_SECTION_BRANCHES:
+        source = (
+            f"branch: {branch}\nsections:\n  hr_attendance: []\n"
+            f"  hr_performance:\n    - product_{branch}\n"
+        )
+        originals[branch] = source
+        (section_root / f"{branch}.yaml").write_text(source, encoding="utf-8")
+
+    first = add_staff_performance_service_sections(tmp_path)
+    second = add_staff_performance_service_sections(tmp_path)
+
+    assert first == {branch: 2 for branch in SERVICE_SECTION_BRANCHES}
+    assert second == {branch: 0 for branch in SERVICE_SECTION_BRANCHES}
+    for branch in SERVICE_SECTION_BRANCHES:
+        path = section_root / f"{branch}.yaml"
+        updated = path.read_text(encoding="utf-8")
+        assert updated.startswith(originals[branch])
+        rows = yaml.safe_load(updated)["sections"]["hr_performance"]
+        canonicals = [row if isinstance(row, str) else row["canonical"] for row in rows]
+        assert canonicals == [f"product_{branch}", "door", "pricing_room"]
+        assert canonicals.count("door") == canonicals.count("pricing_room") == 1
+
+
+def test_all_branch_service_sections_and_dropdown_labels_are_uniform(capture_app):
+    repository = Path(__file__).resolve().parents[1]
+    masters = MasterData(repository)
+    for branch in SERVICE_SECTION_BRANCHES:
+        assert masters.sections(branch)[-2:] == ["door", "pricing_room"]
+        assert masters.section_choices(branch)[-2:] == [
+            {"canonical": "door", "label": "Doorman / Door Woman"},
+            {"canonical": "pricing_room", "label": "Pricing Room"},
+        ]
+
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+    page = client.get("/forms/staff-performance")
+    assert page.status_code == 200
+    assert b'data-default-section="door"' in page.data
+    assert b'data-default-section="pricing_room"' in page.data
+    assert b'<option value="door">Doorman / Door Woman</option>' in page.data
+    assert b'<option value="pricing_room">Pricing Room</option>' in page.data
+
+
+def test_mixed_product_and_service_report_submits_and_renders_via_history(capture_app):
+    runner = capture_app.test_cli_runner()
+    assert runner.invoke(args=["import-staff"]).exit_code == 0
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    store.create_staff(
+        full_name="Carol Pricing",
+        branch="waigani",
+        role="pricing room",
+        valid_branches=["waigani", "bena_road"],
+        actor_user_id=None,
+    )
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+    response = client.post(
+        "/forms/staff-performance",
+        data={
+            "_csrf": _csrf(client, "/forms/staff-performance"),
+            "report_date": date.today().isoformat(),
+            "staff_name": ["Alice Supervisor", "Bob Cashier", "Carol Pricing"],
+            "staff_role": ["cashier", "door guard (small)", "pricing room"],
+            "section": ["Ladies", "door", "pricing_room"],
+            "items_moved": ["10", "0", "0"],
+            "assisting": ["1", "0", "4"],
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    report_id = response.headers["Location"].split("/")[2]
+
+    history = client.get("/history")
+    detail = client.get(f"/reports/{report_id}")
+    assert history.status_code == detail.status_code == 200
+    assert report_id.encode() in history.data
+    assert b'"section": "Ladies"' in detail.data
+    assert b'"section": "door"' in detail.data
+    assert b'"section": "pricing_room"' in detail.data
 
 
 def test_store_versions_reports_and_preserves_zero_quantity(capture_app):

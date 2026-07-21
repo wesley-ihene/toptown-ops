@@ -32,6 +32,21 @@
     renumber(list);
     calculate();
   });
+  const defaultStaffSection = (row, onlyIfBlank = false) => {
+    const roleSelect = row.querySelector('[name="staff_role"]');
+    const sectionSelect = row.querySelector('[name="section"]');
+    if (!roleSelect || !sectionSelect || (onlyIfBlank && sectionSelect.value)) return;
+    const section = roleSelect.selectedOptions[0]?.dataset.defaultSection;
+    if (!section) return;
+    if (Array.from(sectionSelect.options).some(option => option.value === section)) {
+      sectionSelect.value = section;
+    }
+  };
+  form.addEventListener("change", event => {
+    if (!event.target.matches('.staff-row [name="staff_role"]')) return;
+    defaultStaffSection(event.target.closest(".staff-row"));
+  });
+  document.querySelectorAll(".staff-row").forEach(row => defaultStaffSection(row, true));
 
   const setText = (selector, value) => {
     const element = document.querySelector(selector);

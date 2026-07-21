@@ -28,3 +28,11 @@ sections:
     - towels
     - mens_jeans
     - baby_light_rummage
+    - canonical: door
+      label: Doorman / Door Woman
+      section_type: service
+      description: Watches over the entrance. Covers both Main Door and Small Door posts.
+    - canonical: pricing_room
+      label: Pricing Room
+      section_type: service
+      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."
