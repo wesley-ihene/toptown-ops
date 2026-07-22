@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -204,6 +204,142 @@ def test_attendance_is_roster_complete_and_bales_flag_unknown_products():
     assert "not resolved" in bales.warnings[0]
 
 
+@pytest.mark.parametrize("status", ["late", "absent_with_notice", "absent_without_notice", "on_suspension"])
+def test_attendance_accepts_each_new_status_and_rejects_unknown(status):
+    report = validate_attendance(
+        {"report_date": date.today().isoformat(), "statuses": {"Alice": status}},
+        roster=["Alice"],
+    )
+    assert report.lines[0]["status"] == status
+
+    with pytest.raises(SubmissionError):
+        validate_attendance(
+            {"report_date": date.today().isoformat(), "statuses": {"Alice": "not_a_status"}},
+            roster=["Alice"],
+        )
+
+
+def test_attendance_counts_new_and_legacy_statuses_without_losing_presence_semantics():
+    statuses = {
+        "Present": "present",
+        "Late": "late",
+        "Notice": "absent_with_notice",
+        "No notice": "absent_without_notice",
+        "Suspended": "on_suspension",
+        "Sick": "sick",
+        "Leave": "leave",
+        "Off": "off",
+        "Legacy": "absent",
+    }
+    report = validate_attendance(
+        {
+            "report_date": date.today().isoformat(),
+            "statuses": statuses,
+            "certificates": {"Sick": {"certificate_sighted": "no", "certificate_note": ""}},
+        },
+        roster=statuses,
+    )
+
+    assert report.metrics == {
+        "present_count": 2,
+        "on_time_present_count": 1,
+        "late_count": 1,
+        "absent_with_notice_count": 1,
+        "absent_without_notice_count": 1,
+        "on_suspension_count": 1,
+        "off_count": 1,
+        "annual_leave_count": 1,
+        "sick_count": 1,
+        "absent_count": 3,
+        "legacy_absent_count": 1,
+        "total_staff_records": 9,
+    }
+
+
+def test_sick_attestation_is_required_and_only_sick_lines_store_certificate_fields():
+    report = validate_attendance(
+        {
+            "report_date": date.today().isoformat(),
+            "statuses": {"Alice": "sick", "Bob": "late"},
+            "certificates": {
+                "Alice": {
+                    "certificate_sighted": "yes",
+                    "certificate_note": "Dr Example, 22 July",
+                    "diagnosis": "must not be retained",
+                },
+                "Bob": {"certificate_sighted": "yes", "certificate_note": "must be discarded"},
+            },
+            "diagnosis": "must not be retained",
+        },
+        roster=["Alice", "Bob"],
+    )
+
+    assert report.lines[0] == {
+        "record_number": 1,
+        "staff_name": "Alice",
+        "status": "sick",
+        "certificate_sighted": True,
+        "certificate_note": "Dr Example, 22 July",
+    }
+    assert report.lines[1] == {"record_number": 2, "staff_name": "Bob", "status": "late"}
+
+    no_certificate = validate_attendance(
+        {
+            "report_date": date.today().isoformat(),
+            "statuses": {"Alice": "sick"},
+            "certificates": {"Alice": {"certificate_sighted": "no", "certificate_note": ""}},
+        },
+        roster=["Alice"],
+    )
+    assert no_certificate.lines[0]["certificate_sighted"] is False
+
+    with pytest.raises(SubmissionError, match="Medical certificate sighting"):
+        validate_attendance(
+            {"report_date": date.today().isoformat(), "statuses": {"Alice": "sick"}},
+            roster=["Alice"],
+        )
+
+
+@pytest.mark.parametrize(
+    ("status", "accepted"),
+    [
+        ("late", True),
+        ("absent_with_notice", False),
+        ("absent_without_notice", False),
+        ("on_suspension", False),
+    ],
+)
+def test_staff_performance_activity_gating_for_new_attendance_statuses(status, accepted):
+    data = {
+        "report_date": date.today().isoformat(),
+        "staff": [
+            {
+                "staff_name": "Alice",
+                "section": "Ladies",
+                "role": "sales person",
+                "items_moved": "1",
+                "assisting": "0",
+            }
+        ],
+    }
+    if accepted:
+        report = validate_staff_performance(
+            data,
+            roster=["Alice"],
+            sections=["Ladies"],
+            attendance={"Alice": status},
+        )
+        assert report.lines[0]["items_moved"] == 1
+    else:
+        with pytest.raises(SubmissionError, match="cannot have non-zero activity"):
+            validate_staff_performance(
+                data,
+                roster=["Alice"],
+                sections=["Ladies"],
+                attendance={"Alice": status},
+            )
+
+
 def test_staff_performance_service_sections_are_valid_and_section_stays_strict():
     report = validate_staff_performance(
         {
@@ -331,6 +467,105 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
     assert b'"section": "Ladies"' in detail.data
     assert b'"section": "door"' in detail.data
     assert b'"section": "pricing_room"' in detail.data
+
+
+def test_attendance_form_offers_new_choices_and_non_blocking_suspension_reminder(capture_app):
+    assert capture_app.test_cli_runner().invoke(args=["import-staff"]).exit_code == 0
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    before_staff = store.list_staff(branch="waigani")
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+    page = client.get("/forms/attendance")
+
+    assert page.status_code == 200
+    for status in (
+        "present",
+        "late",
+        "absent_with_notice",
+        "absent_without_notice",
+        "on_suspension",
+        "sick",
+        "leave",
+        "off",
+    ):
+        assert f'<option value="{status}">'.encode() in page.data
+    assert b'<option value="absent">' not in page.data
+    assert b'<option value="terminate">' not in page.data
+    assert b'<option value="layoff">' not in page.data
+    assert b"triggers a 3-day suspension" in page.data
+    assert b"No certificate sighted" in page.data
+    assert b"no diagnosis or medical condition" in page.data
+
+    response = client.post(
+        "/forms/attendance",
+        data={
+            "_csrf": _csrf(client, "/forms/attendance"),
+            "report_date": date.today().isoformat(),
+            "attendance_name": ["Alice Supervisor", "Bob Cashier"],
+            "attendance_status": ["absent_without_notice", "late"],
+            "certificate_sighted": ["", ""],
+            "certificate_note": ["", ""],
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert "pipeline_failed=0" in response.headers["Location"]
+    report_id = response.headers["Location"].split("/")[2]
+    viewer = store.authenticate("alice", "safe-password-123")
+    report = store.get_report(report_id, viewer=viewer)
+    assert [line["status"] for line in report["lines"]] == ["absent_without_notice", "late"]
+    assert store.list_staff(branch="waigani") == before_staff
+    assert store.attendance_for("waigani", (date.today() + timedelta(days=1)).isoformat()) == {}
+
+
+@pytest.mark.parametrize(("sighted", "expected"), [("yes", True), ("no", False)])
+def test_attendance_form_stores_sick_attestation_without_medical_details(capture_app, sighted, expected):
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+    response = client.post(
+        "/forms/attendance",
+        data={
+            "_csrf": _csrf(client, "/forms/attendance"),
+            "report_date": date.today().isoformat(),
+            "attendance_name": ["Alice Supervisor", "Bob Cashier"],
+            "attendance_status": ["sick", "present"],
+            "certificate_sighted": [sighted, ""],
+            "certificate_note": ["Dr Example, 22 July", ""],
+            "diagnosis": "must not be stored",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    report_id = response.headers["Location"].split("/")[2]
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    report = store.get_report(report_id, viewer=store.authenticate("alice", "safe-password-123"))
+    assert report["lines"][0]["certificate_sighted"] is expected
+    assert report["lines"][0]["certificate_note"] == "Dr Example, 22 July"
+    assert "diagnosis" not in json.dumps(report)
+    assert "certificate_sighted" not in report["lines"][1]
+
+
+def test_legacy_absent_report_still_renders_with_a_friendly_label(capture_app):
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    report = validate_attendance(
+        {
+            "report_date": date.today().isoformat(),
+            "statuses": {"Alice Supervisor": "absent", "Bob Cashier": "off"},
+        },
+        roster=["Alice Supervisor", "Bob Cashier"],
+    )
+    viewer = store.authenticate("alice", "safe-password-123")
+    report_id = store.submit([report], branch="waigani", submitted_by=viewer["user_id"])[0]
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+
+    history = client.get("/history")
+    detail = client.get(f"/reports/{report_id}")
+    assert history.status_code == detail.status_code == 200
+    assert report_id.encode() in history.data
+    assert b"Absent (legacy)" in detail.data
 
 
 def test_store_versions_reports_and_preserves_zero_quantity(capture_app):

@@ -76,9 +76,24 @@
       document.querySelectorAll(".staff-row").forEach(row => { moved += number(row.querySelector(".items-moved").value); assisting += number(row.querySelector(".assisting").value); });
       setText('[data-total="moved"]', String(moved)); setText('[data-total="assisting"]', String(assisting));
     } else if (form.dataset.formType === "attendance") {
-      const counts = {present:0,off:0,leave:0,sick:0,absent:0};
+      const counts = {present:0,late:0,absent_with_notice:0,absent_without_notice:0,on_suspension:0,sick:0,leave:0,off:0};
       document.querySelectorAll('[name="attendance_status"]').forEach(select => { if (counts[select.value] !== undefined) counts[select.value]++; });
       Object.entries(counts).forEach(([key,value]) => setText(`[data-status="${key}"]`, String(value)));
+      document.querySelectorAll(".attendance-row").forEach(row => {
+        const status = row.querySelector('[name="attendance_status"]').value;
+        const suspensionWarning = row.querySelector(".attendance-policy-warning");
+        const certificate = row.querySelector(".certificate-attestation");
+        const sighted = row.querySelector('[name="certificate_sighted"]');
+        const note = row.querySelector('[name="certificate_note"]');
+        suspensionWarning.hidden = status !== "absent_without_notice";
+        certificate.hidden = status !== "sick";
+        sighted.required = status === "sick";
+        if (status !== "sick") {
+          sighted.value = "";
+          note.value = "";
+        }
+        row.querySelector(".certificate-policy-note").hidden = status !== "sick" || sighted.value !== "no";
+      });
     } else if (form.dataset.formType === "bales") {
       let weight = 0, qty = 0, amount = 0;
       const rows = document.querySelectorAll(".bale-row");

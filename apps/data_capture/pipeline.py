@@ -144,7 +144,17 @@ def build_structured_record(event: dict[str, Any]) -> dict[str, Any]:
         base["items"] = [{**line, "activity_score": line["items_moved"], "duty_status": "on_duty", "raw_section": line["section"]} for line in lines]
         base["metrics"] = metrics
     elif report_type == "hr_attendance":
-        score = {"present": 1, "off": 0, "leave": 0, "sick": 0, "absent": 0}
+        score = {
+            "present": 1,
+            "late": 1,
+            "absent_with_notice": 0,
+            "absent_without_notice": 0,
+            "on_suspension": 0,
+            "off": 0,
+            "leave": 0,
+            "sick": 0,
+            "absent": 0,
+        }
         base["items"] = [{**line, "raw_status": line["status"], "presence_score": score[line["status"]]} for line in lines]
         base["metrics"] = metrics
     elif report_type == "pricing_stock_release":

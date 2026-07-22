@@ -24,8 +24,21 @@ STAFF_ROLES = frozenset(
         "none",
     }
 )
-ATTENDANCE_STATUSES = frozenset({"present", "off", "leave", "sick", "absent"})
-ABSENT_ACTIVITY_STATUSES = frozenset({"off", "leave", "sick", "absent"})
+ATTENDANCE_STATUS_CHOICES = (
+    ("present", "Present"),
+    ("late", "Late"),
+    ("absent_with_notice", "Absent — with notice"),
+    ("absent_without_notice", "Absent — without notice"),
+    ("on_suspension", "On suspension"),
+    ("sick", "Sick"),
+    ("leave", "Leave"),
+    ("off", "Off"),
+)
+ATTENDANCE_STATUS_LABELS = {**dict(ATTENDANCE_STATUS_CHOICES), "absent": "Absent (legacy)"}
+ATTENDANCE_STATUSES = frozenset(ATTENDANCE_STATUS_LABELS)
+ABSENT_ACTIVITY_STATUSES = frozenset(
+    {"off", "leave", "sick", "absent", "absent_with_notice", "absent_without_notice", "on_suspension"}
+)
 
 
 class SubmissionError(ValueError):
@@ -256,6 +269,12 @@ def validate_attendance(
     raw_statuses = data.get("statuses")
     statuses = raw_statuses if isinstance(raw_statuses, dict) else {}
     submitted = {str(key).casefold(): str(value).casefold() for key, value in statuses.items()}
+    raw_certificates = data.get("certificates")
+    certificates = {
+        str(key).casefold(): value
+        for key, value in (raw_certificates.items() if isinstance(raw_certificates, dict) else ())
+        if isinstance(value, dict)
+    }
     missing = [name for key, name in roster_by_key.items() if submitted.get(key) not in ATTENDANCE_STATUSES]
     unknown = [key for key in submitted if key not in roster_by_key]
     if missing:
@@ -271,17 +290,36 @@ def validate_attendance(
     for index, (key, staff_name) in enumerate(roster_by_key.items(), 1):
         status = submitted[key]
         counts[status] += 1
-        lines.append({"record_number": index, "staff_name": staff_name, "status": status})
+        line = {"record_number": index, "staff_name": staff_name, "status": status}
+        if status == "sick":
+            certificate = certificates.get(key, {})
+            sighted = _text(certificate.get("certificate_sighted")).casefold()
+            note = _text(certificate.get("certificate_note"))
+            if sighted not in {"yes", "no"}:
+                errors.append(f"Medical certificate sighting must be Yes or No for {staff_name}.")
+            if len(note) > 160:
+                errors.append(f"Medical certificate reference note must be 160 characters or fewer for {staff_name}.")
+            line["certificate_sighted"] = sighted == "yes"
+            line["certificate_note"] = note or None
+        lines.append(line)
+    if errors:
+        raise SubmissionError(errors, warnings=warnings)
     return ValidatedReport(
         report_type="hr_attendance",
         report_date=report_date,
         lines=tuple(lines),
         metrics={
-            "present_count": counts["present"],
+            "present_count": counts["present"] + counts["late"],
+            "on_time_present_count": counts["present"],
+            "late_count": counts["late"],
+            "absent_with_notice_count": counts["absent_with_notice"],
+            "absent_without_notice_count": counts["absent_without_notice"],
+            "on_suspension_count": counts["on_suspension"],
             "off_count": counts["off"],
             "annual_leave_count": counts["leave"],
             "sick_count": counts["sick"],
-            "absent_count": counts["absent"],
+            "absent_count": counts["absent"] + counts["absent_with_notice"] + counts["absent_without_notice"],
+            "legacy_absent_count": counts["absent"],
             "total_staff_records": len(lines),
         },
         details={},

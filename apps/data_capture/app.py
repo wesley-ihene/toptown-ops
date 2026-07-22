@@ -17,6 +17,8 @@ from packages.common.paths import REPO_ROOT
 
 from .db import CaptureStore
 from .domain import (
+    ATTENDANCE_STATUS_CHOICES,
+    ATTENDANCE_STATUS_LABELS,
     STAFF_ROLES,
     SubmissionError,
     validate_attendance,
@@ -266,6 +268,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             "products": products,
             "supervisors": supervisors,
             "staff_roles": sorted(STAFF_ROLES),
+            "attendance_status_choices": ATTENDANCE_STATUS_CHOICES,
             "today": date.today().isoformat(),
             "correct_report_id": correction_id,
             "correction": correction,
@@ -327,7 +330,12 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         report = store.get_report(report_id, viewer=g.user)
         if report is None:
             abort(404)
-        return render_template("report.html", report=report, form_type=REPORT_TO_FORM[report["report_type"]])
+        return render_template(
+            "report.html",
+            report=report,
+            form_type=REPORT_TO_FORM[report["report_type"]],
+            attendance_status_labels=ATTENDANCE_STATUS_LABELS,
+        )
 
     @app.route("/admin/users", methods=["GET", "POST"])
     @_role_required("admin")
@@ -484,8 +492,17 @@ def _request_data(form_type: str) -> dict[str, Any]:
             "items_moved": "items_moved", "assisting": "assisting",
         })
     elif form_type == "attendance":
-        data["statuses"] = {
-            name: status for name, status in zip(request.form.getlist("attendance_name"), request.form.getlist("attendance_status"))
+        names = request.form.getlist("attendance_name")
+        statuses = request.form.getlist("attendance_status")
+        certificate_sighted = request.form.getlist("certificate_sighted")
+        certificate_notes = request.form.getlist("certificate_note")
+        data["statuses"] = {name: statuses[index] if index < len(statuses) else "" for index, name in enumerate(names)}
+        data["certificates"] = {
+            name: {
+                "certificate_sighted": certificate_sighted[index] if index < len(certificate_sighted) else "",
+                "certificate_note": certificate_notes[index] if index < len(certificate_notes) else "",
+            }
+            for index, name in enumerate(names)
         }
     elif form_type == "bales":
         data["bales"] = _parallel_rows({"item": "item", "weight": "weight", "qty": "qty", "amount": "amount"})
