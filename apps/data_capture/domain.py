@@ -24,6 +24,16 @@ STAFF_ROLES = frozenset(
         "none",
     }
 )
+STAFF_PERFORMANCE_ROLE_SECTIONS = {
+    "cashier": "till",
+    "till monitor": "till",
+    "supervisor": "supervision",
+    "door guard (main)": "door",
+    "door guard (small)": "door",
+    "pricing room": "pricing_room",
+    "pricing clerk": "pricing_room",
+}
+STAFF_PERFORMANCE_SERVICE_SECTIONS = frozenset(STAFF_PERFORMANCE_ROLE_SECTIONS.values())
 ATTENDANCE_STATUS_CHOICES = (
     ("present", "Present"),
     ("late", "Late"),
@@ -218,10 +228,16 @@ def validate_staff_performance(
     assisting_total = 0
     for index, raw in enumerate(raw_rows, 1):
         staff_name = _known_name(raw.get("staff_name"), roster_by_key, f"Staff row {index} name", errors)
-        section = _known_name(raw.get("section"), section_by_key, f"Staff row {index} section", errors)
         role = _text(raw.get("role")).casefold()
         if role not in STAFF_ROLES:
             errors.append(f"Staff row {index} has an invalid role.")
+        section_label = f"Staff row {index} section"
+        if role == "none":
+            section = _optional_known_name(raw.get("section"), section_by_key, section_label, errors)
+        else:
+            section = _known_name(raw.get("section"), section_by_key, section_label, errors)
+        if role == "sales person" and section.casefold() in STAFF_PERFORMANCE_SERVICE_SECTIONS:
+            errors.append(f"{section_label} must be a product section for a sales person.")
         identity = staff_name.casefold()
         if identity and identity in seen:
             errors.append(f"Duplicate staff row: {staff_name}.")

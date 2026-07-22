@@ -15,6 +15,8 @@ import yaml
 from apps.data_capture.app import create_app
 from apps.data_capture.db import CaptureStore
 from apps.data_capture.domain import (
+    STAFF_PERFORMANCE_ROLE_SECTIONS,
+    STAFF_ROLES,
     SubmissionError,
     ValidatedReport,
     validate_attendance,
@@ -58,7 +60,13 @@ def capture_app(tmp_path):
         "      description: Watches over the entrance. Covers both Main Door and Small Door posts.\n"
         "    - canonical: pricing_room\n      label: Pricing Room\n"
         "      section_type: service\n"
-        '      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."\n',
+        '      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."\n'
+        "    - canonical: till\n      label: Till / Cashier\n"
+        "      section_type: service\n"
+        '      description: "Cash points for cashiers and till monitors."\n'
+        "    - canonical: supervision\n      label: Supervision / Floor\n"
+        "      section_type: service\n"
+        '      description: "Whole-shop oversight and floor supervision."\n',
         encoding="utf-8",
     )
     (tmp_path / "STAFF" / "master_staff_list.md").write_text(
@@ -417,6 +425,27 @@ def test_staff_performance_service_sections_are_valid_and_section_stays_strict()
             "report_date": date.today().isoformat(),
             "staff": [
                 {
+                    "staff_name": "Cashier",
+                    "section": "till",
+                    "role": "cashier",
+                    "items_moved": "0",
+                    "assisting": "2",
+                },
+                {
+                    "staff_name": "Till Monitor",
+                    "section": "till",
+                    "role": "till monitor",
+                    "items_moved": "0",
+                    "assisting": "1",
+                },
+                {
+                    "staff_name": "Supervisor",
+                    "section": "supervision",
+                    "role": "supervisor",
+                    "items_moved": "0",
+                    "assisting": "3",
+                },
+                {
                     "staff_name": "Main Guard",
                     "section": "door",
                     "role": "door guard (main)",
@@ -432,27 +461,90 @@ def test_staff_performance_service_sections_are_valid_and_section_stays_strict()
                 },
             ],
         },
-        roster=["Main Guard", "Pricing Assistant"],
-        sections=["Ladies", "door", "pricing_room"],
+        roster=["Cashier", "Till Monitor", "Supervisor", "Main Guard", "Pricing Assistant"],
+        sections=["Ladies", "door", "pricing_room", "till", "supervision"],
     )
-    assert [line["section"] for line in report.lines] == ["door", "pricing_room"]
+    assert [line["section"] for line in report.lines] == [
+        "till",
+        "till",
+        "supervision",
+        "door",
+        "pricing_room",
+    ]
 
-    base_row = {
-        "staff_name": "Seller",
-        "role": "cashier",
-        "items_moved": "1",
-        "assisting": "0",
-    }
-    for section in ("", "not_a_section"):
+    for role in ("cashier", "till monitor", "supervisor", "door guard (main)", "pricing clerk"):
         with pytest.raises(SubmissionError, match="Staff row 1 section"):
             validate_staff_performance(
                 {
                     "report_date": date.today().isoformat(),
-                    "staff": [{**base_row, "section": section}],
+                    "staff": [{
+                        "staff_name": "Worker",
+                        "role": role,
+                        "section": "not_a_section",
+                        "items_moved": "1",
+                        "assisting": "0",
+                    }],
                 },
-                roster=["Seller"],
-                sections=["Ladies", "door", "pricing_room"],
+                roster=["Worker"],
+                sections=["Ladies", "door", "pricing_room", "till", "supervision"],
             )
+
+
+def test_staff_performance_sales_section_is_product_and_none_section_is_optional():
+    base = {
+        "staff_name": "Worker",
+        "items_moved": "1",
+        "assisting": "0",
+    }
+    sections = ["Ladies", "door", "pricing_room", "till", "supervision"]
+
+    with pytest.raises(SubmissionError, match="Staff row 1 section"):
+        validate_staff_performance(
+            {
+                "report_date": date.today().isoformat(),
+                "staff": [{**base, "role": "sales person", "section": ""}],
+            },
+            roster=["Worker"],
+            sections=sections,
+        )
+    with pytest.raises(SubmissionError, match="must be a product section"):
+        validate_staff_performance(
+            {
+                "report_date": date.today().isoformat(),
+                "staff": [{**base, "role": "sales person", "section": "till"}],
+            },
+            roster=["Worker"],
+            sections=sections,
+        )
+
+    sales_report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [{**base, "role": "sales person", "section": "Ladies"}],
+        },
+        roster=["Worker"],
+        sections=sections,
+    )
+    none_report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [{**base, "role": "none", "section": ""}],
+        },
+        roster=["Worker"],
+        sections=sections,
+    )
+    assert sales_report.lines[0]["section"] == "Ladies"
+    assert none_report.lines[0]["section"] is None
+
+    with pytest.raises(SubmissionError, match="Staff row 1 section"):
+        validate_staff_performance(
+            {
+                "report_date": date.today().isoformat(),
+                "staff": [{**base, "role": "none", "section": "not_a_section"}],
+            },
+            roster=["Worker"],
+            sections=sections,
+        )
 
 
 def test_service_section_importer_is_uniform_append_only_and_idempotent(tmp_path):
@@ -470,7 +562,7 @@ def test_service_section_importer_is_uniform_append_only_and_idempotent(tmp_path
     first = add_staff_performance_service_sections(tmp_path)
     second = add_staff_performance_service_sections(tmp_path)
 
-    assert first == {branch: 2 for branch in SERVICE_SECTION_BRANCHES}
+    assert first == {branch: 4 for branch in SERVICE_SECTION_BRANCHES}
     assert second == {branch: 0 for branch in SERVICE_SECTION_BRANCHES}
     for branch in SERVICE_SECTION_BRANCHES:
         path = section_root / f"{branch}.yaml"
@@ -478,18 +570,21 @@ def test_service_section_importer_is_uniform_append_only_and_idempotent(tmp_path
         assert updated.startswith(originals[branch])
         rows = yaml.safe_load(updated)["sections"]["hr_performance"]
         canonicals = [row if isinstance(row, str) else row["canonical"] for row in rows]
-        assert canonicals == [f"product_{branch}", "door", "pricing_room"]
-        assert canonicals.count("door") == canonicals.count("pricing_room") == 1
+        assert canonicals == [f"product_{branch}", "door", "pricing_room", "till", "supervision"]
+        assert all(canonicals.count(section) == 1 for section in ("door", "pricing_room", "till", "supervision"))
 
 
 def test_all_branch_service_sections_and_dropdown_labels_are_uniform(capture_app):
+    assert set(STAFF_PERFORMANCE_ROLE_SECTIONS) == STAFF_ROLES - {"sales person", "none"}
     repository = Path(__file__).resolve().parents[1]
     masters = MasterData(repository)
     for branch in SERVICE_SECTION_BRANCHES:
-        assert masters.sections(branch)[-2:] == ["door", "pricing_room"]
-        assert masters.section_choices(branch)[-2:] == [
+        assert masters.sections(branch)[-4:] == ["door", "pricing_room", "till", "supervision"]
+        assert masters.section_choices(branch)[-4:] == [
             {"canonical": "door", "label": "Doorman / Door Woman"},
             {"canonical": "pricing_room", "label": "Pricing Room"},
+            {"canonical": "till", "label": "Till / Cashier"},
+            {"canonical": "supervision", "label": "Supervision / Floor"},
         ]
 
     client = capture_app.test_client()
@@ -498,21 +593,32 @@ def test_all_branch_service_sections_and_dropdown_labels_are_uniform(capture_app
     assert page.status_code == 200
     assert b'data-default-section="door"' in page.data
     assert b'data-default-section="pricing_room"' in page.data
+    assert b'data-default-section="till"' in page.data
+    assert b'data-default-section="supervision"' in page.data
     assert b'<option value="door">Doorman / Door Woman</option>' in page.data
     assert b'<option value="pricing_room">Pricing Room</option>' in page.data
+    assert b'<option value="till">Till / Cashier</option>' in page.data
+    assert b'<option value="supervision">Supervision / Floor</option>' in page.data
 
 
 def test_mixed_product_and_service_report_submits_and_renders_via_history(capture_app):
     runner = capture_app.test_cli_runner()
     assert runner.invoke(args=["import-staff"]).exit_code == 0
     store: CaptureStore = capture_app.extensions["capture_store"]
-    store.create_staff(
-        full_name="Carol Pricing",
-        branch="waigani",
-        role="pricing room",
-        valid_branches=["waigani", "bena_road"],
-        actor_user_id=None,
-    )
+    for full_name, role in (
+        ("Carol Pricing", "pricing room"),
+        ("Dave Seller", "sales person"),
+        ("Erin Till Monitor", "till monitor"),
+        ("Frank Door", "door guard (small)"),
+        ("Grace No Role", "none"),
+    ):
+        store.create_staff(
+            full_name=full_name,
+            branch="waigani",
+            role=role,
+            valid_branches=["waigani", "bena_road"],
+            actor_user_id=None,
+        )
     client = capture_app.test_client()
     assert _login(client).status_code == 302
     response = client.post(
@@ -520,11 +626,17 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
         data={
             "_csrf": _csrf(client, "/forms/staff-performance"),
             "report_date": date.today().isoformat(),
-            "staff_name": ["Alice Supervisor", "Bob Cashier", "Carol Pricing"],
-            "staff_role": ["cashier", "door guard (small)", "pricing room"],
-            "section": ["Ladies", "door", "pricing_room"],
-            "items_moved": ["10", "0", "0"],
-            "assisting": ["1", "0", "4"],
+            "staff_name": [
+                "Dave Seller", "Bob Cashier", "Erin Till Monitor", "Alice Supervisor",
+                "Frank Door", "Carol Pricing", "Grace No Role",
+            ],
+            "staff_role": [
+                "sales person", "cashier", "till monitor", "supervisor",
+                "door guard (small)", "pricing room", "none",
+            ],
+            "section": ["Ladies", "till", "till", "supervision", "door", "pricing_room", ""],
+            "items_moved": ["10", "0", "0", "0", "0", "0", "0"],
+            "assisting": ["1", "2", "1", "3", "0", "4", "0"],
         },
         follow_redirects=False,
     )
@@ -536,8 +648,11 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
     assert history.status_code == detail.status_code == 200
     assert report_id.encode() in history.data
     assert b'"section": "Ladies"' in detail.data
+    assert detail.data.count(b'"section": "till"') == 2
+    assert b'"section": "supervision"' in detail.data
     assert b'"section": "door"' in detail.data
     assert b'"section": "pricing_room"' in detail.data
+    assert b'"section": null' in detail.data
 
 
 def test_attendance_form_offers_new_choices_and_non_blocking_suspension_reminder(capture_app):

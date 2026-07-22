@@ -22,6 +22,7 @@
     });
     list.appendChild(clone);
     renumber(list);
+    defaultStaffSection(clone, true);
     calculate();
   }));
   document.addEventListener("click", event => {
@@ -35,9 +36,14 @@
   const defaultStaffSection = (row, onlyIfBlank = false) => {
     const roleSelect = row.querySelector('[name="staff_role"]');
     const sectionSelect = row.querySelector('[name="section"]');
-    if (!roleSelect || !sectionSelect || (onlyIfBlank && sectionSelect.value)) return;
+    if (!roleSelect || !sectionSelect) return;
+    sectionSelect.required = roleSelect.value !== "none";
+    if (onlyIfBlank && sectionSelect.value) return;
     const section = roleSelect.selectedOptions[0]?.dataset.defaultSection;
-    if (!section) return;
+    if (!section) {
+      if (!onlyIfBlank) sectionSelect.value = "";
+      return;
+    }
     if (Array.from(sectionSelect.options).some(option => option.value === section)) {
       sectionSelect.value = section;
     }

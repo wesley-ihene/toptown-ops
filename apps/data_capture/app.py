@@ -19,6 +19,7 @@ from .db import CaptureStore
 from .domain import (
     ATTENDANCE_STATUS_CHOICES,
     ATTENDANCE_STATUS_LABELS,
+    STAFF_PERFORMANCE_ROLE_SECTIONS,
     STAFF_ROLES,
     SubmissionError,
     validate_attendance,
@@ -271,6 +272,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             "products": products,
             "supervisors": supervisors,
             "staff_roles": sorted(STAFF_ROLES),
+            "staff_role_sections": STAFF_PERFORMANCE_ROLE_SECTIONS,
             "attendance_status_choices": ATTENDANCE_STATUS_CHOICES,
             "today": date.today().isoformat(),
             "correct_report_id": correction_id,

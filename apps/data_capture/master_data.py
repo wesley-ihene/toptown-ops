@@ -31,6 +31,18 @@ STAFF_PERFORMANCE_SERVICE_SECTIONS = (
             "hanging and clipping clothes."
         ),
     },
+    {
+        "canonical": "till",
+        "label": "Till / Cashier",
+        "section_type": "service",
+        "description": "Cash points for cashiers and till monitors.",
+    },
+    {
+        "canonical": "supervision",
+        "label": "Supervision / Floor",
+        "section_type": "service",
+        "description": "Whole-shop oversight and floor supervision.",
+    },
 )
 
 

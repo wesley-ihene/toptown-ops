@@ -18,3 +18,11 @@ sections:
       label: Pricing Room
       section_type: service
       description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."
+    - canonical: till
+      label: Till / Cashier
+      section_type: service
+      description: "Cash points for cashiers and till monitors."
+    - canonical: supervision
+      label: Supervision / Floor
+      section_type: service
+      description: "Whole-shop oversight and floor supervision."
