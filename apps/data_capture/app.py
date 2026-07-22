@@ -29,6 +29,7 @@ from .domain import (
 from .exporter import csv_zip, tabular_reports, xlsx_workbook
 from .master_data import MasterData, add_staff_performance_service_sections
 from .pipeline import PipelineDispatcher
+from .sick_leave import load_sick_leave_policy, sick_leave_summary
 
 FORM_PERMISSIONS = {
     "sales": {"supervisor", "acting_supervisor"},
@@ -71,9 +72,11 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     store.initialize()
     masters = MasterData(Path(app.config["REPO_ROOT"]), store.path)
     dispatcher = PipelineDispatcher(store, repo_root=app.config["REPO_ROOT"])
+    leave_policy = load_sick_leave_policy(app.config["REPO_ROOT"])
     app.extensions["capture_store"] = store
     app.extensions["capture_masters"] = masters
     app.extensions["capture_dispatcher"] = dispatcher
+    app.extensions["capture_leave_policy"] = leave_policy
 
     @app.cli.command("create-admin")
     @click.option("--full-name", prompt=True)
@@ -417,6 +420,28 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             branches=branches,
             selected_branch=selected_branch,
             error=error,
+        )
+
+    @app.get("/admin/leave")
+    @_role_required("admin")
+    def admin_leave() -> str:
+        branches = masters.branches()
+        selected_branch = request.args.get("branch", "")
+        if selected_branch and selected_branch not in branches:
+            abort(400, "Unknown branch filter.")
+        as_of = date.today()
+        return render_template(
+            "leave.html",
+            rows=sick_leave_summary(
+                store,
+                policy=leave_policy,
+                as_of=as_of,
+                branch=selected_branch or None,
+            ),
+            branches=branches,
+            selected_branch=selected_branch,
+            policy=leave_policy,
+            as_of=as_of,
         )
 
     @app.get("/export")

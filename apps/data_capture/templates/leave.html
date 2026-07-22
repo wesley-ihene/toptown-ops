@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Sick leave · TopTown Capture{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <p class="eyebrow">HR-confidential · read-only</p>
+  <h1>Sick-leave counter</h1>
+  <p>Calendar year {{ as_of.year }} through {{ as_of.strftime('%d %B %Y') }}. Only attendance marked Sick is counted.</p>
+</section>
+<section class="panel">
+  <form method="get" class="filters">
+    <label>Branch<select name="branch">
+      <option value="">All branches</option>
+      {% for branch in branches %}<option value="{{ branch }}"{% if branch == selected_branch %} selected{% endif %}>{{ branch.replace('_', ' ') }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Filter</button>
+  </form>
+  <p><strong>Flags:</strong> OK is below {{ policy.approaching_threshold }} days; Approaching is at or above {{ policy.approaching_threshold }} but below {{ policy.annual_sick_allowance }}; Entitlement used is confirmed staff at or above {{ policy.annual_sick_allowance }}; Probation review is probation staff at or above {{ policy.annual_sick_allowance }}.</p>
+  <p class="warning-text"><strong>Advisory only.</strong> Able Payroll is the authoritative leave record; this view does not change pay or balances and takes no action.</p>
+</section>
+{% for branch, people in rows|groupby('branch') %}
+<section class="panel table-wrap leave-branch">
+  <h2>{{ branch.replace('_', ' ') }}</h2>
+  <table>
+    <thead><tr><th>Staff member</th><th>Employment</th><th>This month</th><th>This year</th><th>Certified</th><th>Uncertified / unknown</th><th>Allowance</th><th>Flag</th></tr></thead>
+    <tbody>
+      {% for person in people %}<tr class="leave-row leave-row-{{ person.flag }}">
+        <td><strong>{{ person.full_name }}</strong>{% if person.employee_number %}<small>Able: {{ person.employee_number }}</small>{% endif %}</td>
+        <td>{{ 'Active / confirmed' if person.employment_status == 'active' else 'Probation' }}</td>
+        <td>{{ person.sick_days_month }}</td><td>{{ person.sick_days_ytd }}</td><td>{{ person.sick_days_certified }}</td><td>{{ person.sick_days_uncertified }}</td><td>{{ person.allowance }}</td>
+        <td><span class="status leave-flag-{{ person.flag }}">{{ person.flag.replace('_', ' ') }}</span></td>
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="panel"><p>No active staff records for this filter.</p></section>
+{% endfor %}
+{% endblock %}

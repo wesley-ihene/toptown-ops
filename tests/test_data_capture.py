@@ -16,6 +16,7 @@ from apps.data_capture.app import create_app
 from apps.data_capture.db import CaptureStore
 from apps.data_capture.domain import (
     SubmissionError,
+    ValidatedReport,
     validate_attendance,
     validate_bales,
     validate_sales,
@@ -26,6 +27,11 @@ from apps.data_capture.master_data import (
     MasterData,
     SERVICE_SECTION_BRANCHES,
     add_staff_performance_service_sections,
+)
+from apps.data_capture.sick_leave import (
+    SickLeavePolicy,
+    load_sick_leave_policy,
+    sick_leave_summary,
 )
 
 
@@ -40,6 +46,10 @@ def capture_app(tmp_path):
     )
     (tmp_path / "config" / "products.yaml").write_text(
         "products:\n  - name: Premium Bale\n", encoding="utf-8"
+    )
+    (tmp_path / "config" / "leave.yaml").write_text(
+        "annual_sick_allowance: 6\nleave_year: calendar\napproaching_threshold: 5\n",
+        encoding="utf-8",
     )
     (tmp_path / "config" / "sections" / "waigani.yaml").write_text(
         "sections:\n  hr_performance:\n    - Ladies\n    - Mens\n"
@@ -116,6 +126,67 @@ def _create_admin(app, *, username="ops-admin"):
     with store.connect() as connection:
         connection.execute("UPDATE users SET must_change_password=0 WHERE user_id=?", (admin_id,))
     return admin_id
+
+
+def _seed_sick_leave_reports(app):
+    store: CaptureStore = app.extensions["capture_store"]
+    masters: MasterData = app.extensions["capture_masters"]
+    assert app.test_cli_runner().invoke(args=["import-staff"]).exit_code == 0
+    admin_id = _create_admin(app)
+    for name in ("Carol Probation", "Dana Probation"):
+        store.create_staff(
+            full_name=name,
+            branch="waigani",
+            role=None,
+            valid_branches=masters.branches(),
+            actor_user_id=admin_id,
+        )
+    roster = masters.staff("waigani")
+    submitter = store.authenticate("alice", "safe-password-123")
+    report_dates = [date(2026, 6, 30), *(date(2026, 7, day) for day in range(1, 6))]
+    for index, report_date in enumerate(report_dates):
+        statuses = {
+            "Alice Supervisor": "sick",
+            "Bob Cashier": "sick" if index < 5 else "present",
+            "Carol Probation": "sick",
+            "Dana Probation": "sick" if index < 2 else ("absent" if index == 2 else "off"),
+        }
+        if index == 0:
+            # This represents a sick report from before certificate attestation
+            # was added. Missing attestation is intentionally treated as unknown.
+            report = ValidatedReport(
+                report_type="hr_attendance",
+                report_date=report_date.isoformat(),
+                lines=tuple(
+                    {
+                        "record_number": line_number,
+                        "staff_name": staff_name,
+                        "status": statuses[staff_name],
+                    }
+                    for line_number, staff_name in enumerate(roster, 1)
+                ),
+                metrics={},
+                details={},
+            )
+        else:
+            certificates = {}
+            for staff_name, status in statuses.items():
+                if status == "sick":
+                    certificates[staff_name] = {
+                        "certificate_sighted": "yes" if staff_name == "Alice Supervisor" else "no",
+                        "certificate_note": "Reference only" if staff_name == "Alice Supervisor" else "",
+                    }
+            report = validate_attendance(
+                {
+                    "report_date": report_date.isoformat(),
+                    "statuses": statuses,
+                    "certificates": certificates,
+                },
+                roster=roster,
+                today=date(2026, 7, 22),
+            )
+        store.submit([report], branch="waigani", submitted_by=submitter["user_id"])
+    return store, admin_id
 
 
 def test_sales_validation_reconciles_totals_and_control_record():
@@ -1073,3 +1144,94 @@ def test_staff_retention_toggle_and_non_admin_authorization(capture_app):
             )
         }
     assert {"staff_deactivated", "staff_reactivated"} <= actions
+
+
+def test_sick_leave_summary_counts_month_year_certificates_and_flags(capture_app):
+    store, _ = _seed_sick_leave_reports(capture_app)
+    policy = load_sick_leave_policy(capture_app.config["REPO_ROOT"])
+
+    rows = sick_leave_summary(store, policy=policy, as_of=date(2026, 7, 22))
+    by_name = {row["full_name"]: row for row in rows}
+
+    assert (
+        by_name["Alice Supervisor"]["sick_days_ytd"],
+        by_name["Alice Supervisor"]["sick_days_month"],
+        by_name["Alice Supervisor"]["sick_days_certified"],
+        by_name["Alice Supervisor"]["sick_days_uncertified"],
+        by_name["Alice Supervisor"]["flag"],
+    ) == (6, 5, 5, 1, "entitlement_used")
+    assert (
+        by_name["Bob Cashier"]["sick_days_ytd"],
+        by_name["Bob Cashier"]["sick_days_month"],
+        by_name["Bob Cashier"]["flag"],
+    ) == (5, 4, "approaching")
+    assert (
+        by_name["Carol Probation"]["sick_days_ytd"],
+        by_name["Carol Probation"]["flag"],
+    ) == (6, "probation_review")
+    assert (
+        by_name["Dana Probation"]["sick_days_ytd"],
+        by_name["Dana Probation"]["sick_days_month"],
+        by_name["Dana Probation"]["flag"],
+    ) == (2, 1, "ok")
+    assert by_name["Bob Cashier"]["sick_days_certified"] == 0
+    assert by_name["Bob Cashier"]["sick_days_uncertified"] == 5
+
+
+def test_sick_leave_policy_config_changes_flags(capture_app):
+    store, _ = _seed_sick_leave_reports(capture_app)
+    policy_path = Path(capture_app.config["REPO_ROOT"]) / "config" / "leave.yaml"
+    policy_path.write_text(
+        "annual_sick_allowance: 7\nleave_year: calendar\napproaching_threshold: 5\n",
+        encoding="utf-8",
+    )
+    configured = load_sick_leave_policy(capture_app.config["REPO_ROOT"])
+
+    rows = sick_leave_summary(store, policy=configured, as_of=date(2026, 7, 22))
+    by_name = {row["full_name"]: row for row in rows}
+
+    assert configured == SickLeavePolicy(7, "calendar", 5)
+    assert by_name["Alice Supervisor"]["allowance"] == 7
+    assert by_name["Alice Supervisor"]["flag"] == "approaching"
+    assert by_name["Carol Probation"]["flag"] == "approaching"
+
+
+def test_admin_sick_leave_view_is_confidential_and_read_only(capture_app):
+    store, _ = _seed_sick_leave_reports(capture_app)
+
+    for username, password in (
+        ("alice", "safe-password-123"),
+        ("peter", "safe-password-456"),
+    ):
+        client = capture_app.test_client()
+        assert _login(client, username, password).status_code == 302
+        assert client.get("/admin/leave").status_code == 403
+
+    admin = capture_app.test_client()
+    assert _login(admin, "ops-admin", "admin-initial-pass").status_code == 302
+
+    with store.connect() as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("reports", "report_lines", "report_status_events", "audit_log", "staff", "signal_outbox")
+        }
+        outbox_before = connection.execute(
+            "SELECT outbox_id,state,payload_json FROM signal_outbox ORDER BY outbox_id"
+        ).fetchall()
+
+    page = admin.get("/admin/leave")
+    assert page.status_code == 200
+    assert b"HR-confidential" in page.data
+    assert b"Able Payroll is the authoritative leave record" in page.data
+    assert b"This year" in page.data
+
+    with store.connect() as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("reports", "report_lines", "report_status_events", "audit_log", "staff", "signal_outbox")
+        }
+        outbox_after = connection.execute(
+            "SELECT outbox_id,state,payload_json FROM signal_outbox ORDER BY outbox_id"
+        ).fetchall()
+    assert after == before
+    assert [tuple(row) for row in outbox_after] == [tuple(row) for row in outbox_before]

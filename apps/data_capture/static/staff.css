@@ -11,6 +11,13 @@
 .staff-edit-grid select,
 .staff-edit-grid button { min-height: 38px; padding: 8px; }
 .inline-action { margin-top: 8px; }
+.leave-branch { margin-top: 16px; }
+.leave-row-probation_review,
+.leave-row-entitlement_used { background: var(--error-bg); }
+.leave-row-approaching { background: var(--warn-bg); }
+.leave-flag-probation_review,
+.leave-flag-entitlement_used { background: var(--error-bg); color: var(--danger); }
+.leave-flag-approaching { background: var(--warn-bg); color: var(--warn); }
 @media (max-width: 700px) {
   .staff-edit-grid { grid-template-columns: 1fr; min-width: 260px; }
 }
