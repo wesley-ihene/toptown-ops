@@ -664,11 +664,30 @@ def _attendance_parts(payload: Mapping[str, Any] | None) -> dict[str, Any]:
                 continue
             status = str(item.get("status") or item.get("attendance_status") or "unknown").strip().lower()
             counts[status] = counts.get(status, 0) + 1
-        present_count = float(counts.get("present", 0))
+        present_count = float(counts.get("present", 0) + counts.get("late", 0))
         half_day_count = float(counts.get("present_half", 0))
         present = present_count + (half_day_count * 0.5)
-        absence_leave = float(counts.get("absent", 0) + counts.get("sick", 0) + counts.get("leave", 0))
-        unknown_count = sum(count for status, count in counts.items() if status not in {"present", "present_half", "absent", "sick", "leave", "off"})
+        absence_leave = float(
+            counts.get("absent", 0)
+            + counts.get("sick", 0)
+            + counts.get("leave", 0)
+            + counts.get("absent_with_notice", 0)
+            + counts.get("absent_without_notice", 0)
+            + counts.get("on_suspension", 0)
+        )
+        known_statuses = {
+            "present",
+            "present_half",
+            "late",
+            "absent",
+            "sick",
+            "leave",
+            "absent_with_notice",
+            "absent_without_notice",
+            "on_suspension",
+            "off",
+        }
+        unknown_count = sum(count for status, count in counts.items() if status not in known_statuses)
         rostered = present_count + half_day_count + absence_leave + unknown_count
         warnings = [f"attendance_unknown_status_count:{unknown_count}"] if unknown_count else []
         return {"present": present, "rostered": rostered, "absence_leave": absence_leave, "warnings": warnings}

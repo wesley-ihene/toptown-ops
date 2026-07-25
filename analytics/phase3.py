@@ -86,7 +86,13 @@ def build_branch_daily_analytics(
     off_count = _count_matching_statuses(staff_rows, {"off_duty"}) if staff_signal else None
     sick_count = _count_matching_statuses(staff_rows, {"sick"}) if staff_signal else None
     total_items_moved = _staff_total(staff_signal, "total_items_moved")
-    total_assisting_count = _staff_total(staff_signal, "total_assisting_count")
+    total_assisting_count = _staff_total(
+        staff_signal,
+        "total_assisting",
+        "metrics.total_assisting_count",
+        "total_assisting_count",
+        "assists",
+    )
     unresolved_section_count = _staff_total(staff_signal, "unresolved_section_count")
 
     if sales_signal is None:
@@ -696,8 +702,8 @@ def _customer_data_flag(
     return None
 
 
-def _staff_total(signal: Mapping[str, Any] | None, metric_name: str) -> int | None:
-    value = _extract_number(signal, f"metrics.{metric_name}", metric_name)
+def _staff_total(signal: Mapping[str, Any] | None, metric_name: str, *fallback_paths: str) -> int | None:
+    value = _extract_number(signal, f"metrics.{metric_name}", metric_name, *fallback_paths)
     if value is None:
         return None
     return int(value)
