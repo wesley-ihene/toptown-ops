@@ -12,6 +12,7 @@ from apps.branch_comparison_agent.worker import process_work_item as process_bra
 from apps.section_productivity_agent.worker import process_work_item as process_section_productivity_work_item
 from apps.staff_leaderboard_agent.worker import process_work_item as process_staff_leaderboard_work_item
 from analytics.phase3 import (
+    _extract_number,
     build_branch_comparison,
     build_branch_daily_analytics,
     build_section_productivity,
@@ -27,6 +28,74 @@ from scripts.build_branch_daily_analytics import main as build_branch_daily_main
 from scripts.build_branch_comparison import main as build_branch_comparison_main
 from scripts.build_section_productivity import main as build_section_productivity_main
 from scripts.build_staff_leaderboard import main as build_staff_leaderboard_main
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("8567.00", 8567.0),
+        ("153", 153.0),
+        ("1,234", None),
+        ("", None),
+        ("abc", None),
+        (None, None),
+        (True, None),
+        (False, None),
+        (153, 153.0),
+        (8567.0, 8567.0),
+    ],
+)
+def test_extract_number_coerces_plain_numeric_strings(value: object, expected: float | None) -> None:
+    assert _extract_number({"value": value}, "value") == expected
+
+
+def test_extract_number_skips_invalid_values_and_uses_next_path() -> None:
+    assert _extract_number({"first": "abc", "second": "153"}, "first", "second") == 153.0
+
+
+@pytest.mark.parametrize(
+    ("hours_field", "sales_per_hour_field"),
+    [
+        ("labour_hours", "sales_per_labour_hour"),
+        ("labor_hours", "sales_per_labor_hour"),
+    ],
+)
+def test_branch_daily_analytics_accepts_string_sales_metrics_and_hour_spellings(
+    tmp_path: Path,
+    hours_field: str,
+    sales_per_hour_field: str,
+) -> None:
+    path = tmp_path / "records" / "structured" / "sales_income" / "waigani" / "2026-07-14.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "branch": "waigani",
+                "report_date": "2026-07-14",
+                "signal_type": "sales_income",
+                "status": "accepted",
+                "warnings": [],
+                "metrics": {
+                    "gross_sales": "8567.00",
+                    hours_field: "153",
+                    sales_per_hour_field: "55.99",
+                    "traffic": 335,
+                    "served": 168,
+                    "conversion_rate": 0.5015,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = build_branch_daily_analytics("waigani", "2026-07-14", root=tmp_path)
+
+    assert payload["gross_sales"] == 8567.0
+    assert payload["labor_hours"] == 153.0
+    assert payload["sales_per_labor_hour"] == 55.99
+    assert payload["traffic"] == 335
+    assert payload["served"] == 168
+    assert payload["conversion_rate"] == 0.5015
 
 
 def test_branch_daily_analytics_computes_sales_and_staff_efficiency(tmp_path: Path) -> None:

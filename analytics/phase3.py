@@ -636,8 +636,20 @@ def _sales_metrics(signal: Mapping[str, Any] | None) -> dict[str, float | int | 
     gross_sales = _extract_number(signal, "metrics.gross_sales", "gross_sales")
     traffic = _extract_number(signal, "metrics.traffic", "traffic")
     served = _extract_number(signal, "metrics.served", "served", "metrics.customer_count")
-    sales_per_labor_hour = _extract_number(signal, "metrics.sales_per_labor_hour", "sales_per_labor_hour")
-    explicit_labor_hours = _extract_number(signal, "metrics.labor_hours", "labor_hours")
+    sales_per_labor_hour = _extract_number(
+        signal,
+        "metrics.sales_per_labor_hour",
+        "sales_per_labor_hour",
+        "metrics.sales_per_labour_hour",
+        "sales_per_labour_hour",
+    )
+    explicit_labor_hours = _extract_number(
+        signal,
+        "metrics.labor_hours",
+        "labor_hours",
+        "metrics.labour_hours",
+        "labour_hours",
+    )
     derived_labor_hours = safe_div(gross_sales, sales_per_labor_hour)
     labor_hours = _first_number(explicit_labor_hours, derived_labor_hours)
     labor_hours_source = "explicit" if explicit_labor_hours is not None else "derived" if labor_hours is not None else "missing"
@@ -813,6 +825,14 @@ def _extract_number(mapping: Mapping[str, Any] | None, *paths: str) -> float | N
             continue
         if isinstance(value, (int, float)):
             return float(value)
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                continue
+            try:
+                return float(stripped)
+            except ValueError:
+                continue
     return None
 
 
