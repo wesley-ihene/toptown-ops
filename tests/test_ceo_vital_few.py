@@ -6,6 +6,8 @@ from datetime import date, timedelta
 import json
 from pathlib import Path
 
+import pytest
+
 from analytics.ceo_vital_few import build_phase1_dashboard
 from analytics.phase4_portal import dispatch_http_request
 
@@ -90,6 +92,98 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert rejected_write.status_code == 405
 
 
+@pytest.mark.parametrize("unexcused_status", ["absent_without_notice", "absent"])
+def test_unexcused_absence_breaches_and_names_branch_and_count(
+    tmp_path: Path,
+    unexcused_status: str,
+) -> None:
+    _seed_attendance_history(tmp_path, branch="waigani", current_statuses=["present"] * 9 + [unexcused_status])
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    absence = next(kpi for kpi in waigani["kpis"] if kpi["id"] == "absence_leave_load")
+
+    assert absence["value"] == 0.1
+    assert absence["unexcused_absence"] == {"value": 0.1, "unit": "PERCENT", "count": 1}
+    assert absence["threshold"]["state"] == "breach"
+    assert absence["threshold"]["boundary"] == 1.0
+    assert next(item for item in waigani["exceptions"] if item["kpi_id"] == "absence_leave_load")["message"] == (
+        "Waigani: 1 staff absent without notice."
+    )
+    assert payload["top_priority"]["message"] == "Waigani: 1 staff absent without notice."
+
+
+def test_excused_only_absence_stays_healthy_above_old_zero_baseline(tmp_path: Path) -> None:
+    statuses = ["present"] * 7 + ["sick", "leave", "absent_with_notice"]
+    _seed_attendance_history(tmp_path, branch="waigani", current_statuses=statuses)
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    absence = next(kpi for kpi in waigani["kpis"] if kpi["id"] == "absence_leave_load")
+
+    assert absence["value"] == 0.3
+    assert absence["target"]["value"] == 0.0
+    assert absence["unexcused_absence_count"] == 0
+    assert absence["threshold"]["state"] == "healthy"
+    assert all(item["kpi_id"] != "absence_leave_load" for item in waigani["exceptions"])
+    assert payload["top_priority"]["kpi_id"] != "absence_leave_load"
+
+
+def test_lae_5th_street_2026_07_26_notified_absence_is_clean(tmp_path: Path) -> None:
+    statuses = ["present"] * 14 + ["late"] + ["off"] * 4 + ["absent_with_notice"]
+    _write_attendance(tmp_path, branch="lae_5th_street", report_date="2026-07-26", statuses=statuses)
+
+    payload = build_phase1_dashboard("2026-07-26", branch="lae_5th_street", root=tmp_path)
+    fifth_street = next(scope for scope in payload["branches"] if scope["scope_id"] == "lae_5th_street")
+    by_id = {kpi["id"]: kpi for kpi in fifth_street["kpis"]}
+    absence = by_id["absence_leave_load"]
+
+    assert by_id["attendance_rate"]["value"] == 0.9375
+    assert absence["value"] == 0.0625
+    assert absence["unexcused_absence"] == {"value": 0.0, "unit": "PERCENT", "count": 0}
+    assert absence["threshold"]["state"] == "healthy"
+    assert all(item["kpi_id"] != "absence_leave_load" for item in fifth_street["exceptions"])
+    assert payload["top_priority"]["kpi_id"] != "absence_leave_load"
+
+
+def test_suspension_is_context_and_does_not_breach(tmp_path: Path) -> None:
+    _write_attendance(
+        tmp_path,
+        branch="waigani",
+        report_date="2026-03-04",
+        statuses=["present"] * 9 + ["on_suspension"],
+    )
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    absence = next(kpi for kpi in waigani["kpis"] if kpi["id"] == "absence_leave_load")
+
+    assert absence["value"] == 0.1
+    assert absence["on_suspension_count"] == 1
+    assert absence["unexcused_absence_count"] == 0
+    assert absence["threshold"]["state"] == "healthy"
+    assert all(item["kpi_id"] != "absence_leave_load" for item in waigani["exceptions"])
+
+
+def test_unexcused_absence_floor_is_config_driven(tmp_path: Path) -> None:
+    _seed_attendance_history(
+        tmp_path,
+        branch="waigani",
+        current_statuses=["present"] * 8 + ["absent_without_notice"] * 2,
+    )
+    config_path = tmp_path / "config" / "thresholds.yaml"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text("thresholds:\n  hr_attendance:\n    unexcused_absence_floor: 3\n", encoding="utf-8")
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    absence = next(kpi for kpi in waigani["kpis"] if kpi["id"] == "absence_leave_load")
+
+    assert absence["threshold"]["boundary"] == 3.0
+    assert absence["threshold"]["trigger_count"] == 2
+    assert absence["threshold"]["state"] == "healthy"
+
+
 def test_existing_deprecated_ceo_routes_remain_hidden(tmp_path: Path) -> None:
     _seed_history(tmp_path)
 
@@ -160,6 +254,49 @@ def _seed_history(root: Path) -> None:
                 "warnings": [],
             },
         )
+
+
+def _seed_attendance_history(root: Path, *, branch: str, current_statuses: list[str]) -> None:
+    selected = date(2026, 3, 4)
+    for offset in range(56, -1, -1):
+        report_date = selected - timedelta(days=offset)
+        statuses = current_statuses if report_date == selected else ["present"] * 10
+        _write_attendance(root, branch=branch, report_date=report_date.isoformat(), statuses=statuses)
+
+
+def _write_attendance(root: Path, *, branch: str, report_date: str, statuses: list[str]) -> None:
+    counts = {status: statuses.count(status) for status in set(statuses)}
+    _write_json(
+        root / "records" / "structured" / "hr_attendance" / branch / f"{report_date}.json",
+        {
+            "branch": branch,
+            "report_date": report_date,
+            "status": "accepted",
+            "items": [
+                {"staff_name": f"Staff {index}", "status": status}
+                for index, status in enumerate(statuses, start=1)
+            ],
+            "metrics": {
+                "present_count": counts.get("present", 0) + counts.get("late", 0),
+                "on_time_present_count": counts.get("present", 0),
+                "late_count": counts.get("late", 0),
+                "absent_with_notice_count": counts.get("absent_with_notice", 0),
+                "absent_without_notice_count": counts.get("absent_without_notice", 0),
+                "on_suspension_count": counts.get("on_suspension", 0),
+                "off_count": counts.get("off", 0),
+                "annual_leave_count": counts.get("leave", 0),
+                "sick_count": counts.get("sick", 0),
+                "absent_count": (
+                    counts.get("absent", 0)
+                    + counts.get("absent_with_notice", 0)
+                    + counts.get("absent_without_notice", 0)
+                ),
+                "legacy_absent_count": counts.get("absent", 0),
+                "total_staff_records": len(statuses),
+            },
+            "warnings": [],
+        },
+    )
 
 
 def _write_json(path: Path, payload: dict[str, object]) -> None:

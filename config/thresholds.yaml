@@ -1,4 +1,5 @@
 thresholds:
-  hr_attendance: {}
+  hr_attendance:
+    unexcused_absence_floor: 1
   hr_performance: {}
   payroll: {}

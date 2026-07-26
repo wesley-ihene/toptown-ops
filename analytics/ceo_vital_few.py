@@ -14,6 +14,8 @@ from pathlib import Path
 from statistics import mean, median
 from typing import Any
 
+import yaml
+
 from packages.branch_registry import CANONICAL_BRANCHES, canonical_branch_slug_or_none
 from packages.common.paths import REPO_ROOT
 
@@ -82,11 +84,11 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "id": "absence_leave_load",
         "domain": "people_insights",
         "label": "Absence / leave load",
-        "formula": "(absent + sick + leave) ÷ rostered active",
+        "formula": "(excused + unexcused + on suspension) ÷ scheduled active",
         "unit": "PERCENT",
         "cadence": "daily",
-        "threshold_kind": "above_baseline_15",
-        "threshold_rule": "Flag when more than 15% above the trailing 8-week median.",
+        "threshold_kind": "unexcused_absence_floor",
+        "threshold_rule": "Flag when the unexcused absence count reaches the configured floor.",
         "source": "TAOP attendance records",
     },
     {
@@ -120,6 +122,7 @@ def build_phase1_dashboard(
 
     branches = sorted(CANONICAL_BRANCHES)
     base_root = Path(root) if root is not None else REPO_ROOT
+    unexcused_absence_floor = _load_unexcused_absence_floor(base_root)
     dates = [selected_date - timedelta(days=offset) for offset in range(HISTORY_DAYS - 1, -1, -1)]
     branch_series = {
         branch_slug: {
@@ -143,6 +146,7 @@ def build_phase1_dashboard(
             display_name=CANONICAL_BRANCHES[branch_slug],
             report_date=selected_date,
             series=branch_series[branch_slug],
+            unexcused_absence_floor=unexcused_absence_floor,
         )
         for branch_slug in branches
     ]
@@ -152,6 +156,7 @@ def build_phase1_dashboard(
         display_name="All branches",
         report_date=selected_date,
         series=enterprise_series,
+        unexcused_absence_floor=unexcused_absence_floor,
     )
     priority_pool = (
         next((scope["exceptions"] for scope in branch_scopes if scope["scope_id"] == selected_branch), [])
@@ -205,8 +210,17 @@ def _build_scope(
     display_name: str,
     report_date: date,
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
+    unexcused_absence_floor: int,
 ) -> dict[str, Any]:
-    kpis = [_build_kpi(spec, report_date=report_date, series=series) for spec in _KPI_SPECS]
+    kpis = [
+        _build_kpi(
+            spec,
+            report_date=report_date,
+            series=series,
+            unexcused_absence_floor=unexcused_absence_floor,
+        )
+        for spec in _KPI_SPECS
+    ]
     exceptions = [
         {
             "scope": scope,
@@ -219,6 +233,7 @@ def _build_scope(
             "unit": kpi["unit"],
             "threshold": kpi["threshold"],
             "data_completeness": kpi["data_completeness"],
+            "message": _exception_message(kpi, display_name=display_name),
         }
         for kpi in kpis
         if kpi["threshold"]["state"] == "breach"
@@ -240,6 +255,7 @@ def _build_kpi(
     *,
     report_date: date,
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
+    unexcused_absence_floor: int,
 ) -> dict[str, Any]:
     kpi_id = str(spec["id"])
     cadence = str(spec["cadence"])
@@ -272,6 +288,8 @@ def _build_kpi(
         baseline=target_value,
         yesterday=(series.get(report_date - timedelta(days=1), {}).get(kpi_id) or {}).get("value"),
         rule=str(spec["threshold_rule"]),
+        trigger_count=current.get("unexcused_absence_count"),
+        trigger_floor=unexcused_absence_floor,
     )
     completeness = _metric_completeness(
         current=current,
@@ -281,7 +299,7 @@ def _build_kpi(
         baseline_expected=baseline_expected,
         threshold_state=threshold["state"],
     )
-    return {
+    kpi = {
         "id": kpi_id,
         "domain": spec["domain"],
         "label": spec["label"],
@@ -304,6 +322,19 @@ def _build_kpi(
         "cadence": cadence,
         "data_completeness": completeness,
     }
+    if kpi_id == "absence_leave_load":
+        kpi.update(
+            {
+                "unexcused_absence": {
+                    "value": _round(current.get("unexcused_absence_rate")),
+                    "unit": "PERCENT",
+                    "count": _whole_number(current.get("unexcused_absence_count")),
+                },
+                "unexcused_absence_count": _whole_number(current.get("unexcused_absence_count")),
+                "on_suspension_count": _whole_number(current.get("on_suspension_count")),
+            }
+        )
+    return kpi
 
 
 def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, dict[str, Any]]:
@@ -375,9 +406,11 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
             quality_warnings=attendance_quality,
             sources_present={"attendance": attendance is not None},
         ),
-        "absence_leave_load": _observation(
+        "absence_leave_load": _absence_observation(
             attendance_parts["absence_leave"],
             attendance_parts["rostered"],
+            unexcused_absence_count=attendance_parts["unexcused_absence"],
+            on_suspension_count=attendance_parts["on_suspension"],
             source_records=attendance_sources,
             missing_inputs=_missing(("absent_sick_leave", attendance_parts["absence_leave"]), ("rostered_active", attendance_parts["rostered"])),
             quality_warnings=attendance_quality,
@@ -407,7 +440,22 @@ def _aggregate_enterprise_day(
         numerator = sum(float(obs["numerator"]) for _, obs in usable) if usable else None
         denominator = sum(float(obs["denominator"]) for _, obs in usable) if usable else None
         missing_branches = [branch for branch, obs in observations if obs.get("value") is None]
-        aggregated[kpi_id] = _observation(
+        observation_builder = _absence_observation if kpi_id == "absence_leave_load" else _observation
+        extra: dict[str, Any] = {}
+        if kpi_id == "absence_leave_load":
+            extra = {
+                "unexcused_absence_count": sum(
+                    float(obs["unexcused_absence_count"])
+                    for _, obs in usable
+                    if obs.get("unexcused_absence_count") is not None
+                ),
+                "on_suspension_count": sum(
+                    float(obs["on_suspension_count"])
+                    for _, obs in usable
+                    if obs.get("on_suspension_count") is not None
+                ),
+            }
+        aggregated[kpi_id] = observation_builder(
             numerator,
             denominator,
             source_records=[path for _, obs in usable for path in obs.get("source_records") or []],
@@ -419,6 +467,7 @@ def _aggregate_enterprise_day(
             },
             observed_days=1 if usable else 0,
             coverage_complete=len(usable) == expected_branches,
+            **extra,
         )
     return aggregated
 
@@ -475,6 +524,29 @@ def _observation(
     }
 
 
+def _absence_observation(
+    numerator: float | None,
+    denominator: float | None,
+    *,
+    unexcused_absence_count: float | None,
+    on_suspension_count: float | None,
+    **observation_kwargs: Any,
+) -> dict[str, Any]:
+    observation = _observation(numerator, denominator, **observation_kwargs)
+    observation.update(
+        {
+            "unexcused_absence_count": unexcused_absence_count,
+            "unexcused_absence_rate": (
+                unexcused_absence_count / denominator
+                if unexcused_absence_count is not None and denominator is not None and denominator > 0
+                else None
+            ),
+            "on_suspension_count": on_suspension_count,
+        }
+    )
+    return observation
+
+
 def _threshold(
     *,
     kind: str,
@@ -482,6 +554,8 @@ def _threshold(
     baseline: float | None,
     yesterday: float | None,
     rule: str,
+    trigger_count: float | None = None,
+    trigger_floor: int = 1,
 ) -> dict[str, Any]:
     boundary = None
     state = "unavailable"
@@ -492,6 +566,13 @@ def _threshold(
         boundary = 0.90
         state = "breach" if current < boundary else "healthy"
         deviation_pct = _relative_gap(current, boundary, lower_is_bad=True)
+    elif kind == "unexcused_absence_floor":
+        boundary = float(trigger_floor)
+        if trigger_count is None:
+            state = "unavailable"
+        else:
+            state = "breach" if trigger_count >= boundary else "healthy"
+            deviation_pct = (trigger_count / boundary) * 100 if state == "breach" else 0.0
     elif baseline is None:
         pass
     elif kind == "below_baseline_15":
@@ -515,12 +596,16 @@ def _threshold(
         else:
             state = "breach" if yesterday < boundary else "healthy"
         deviation_pct = _relative_gap(current, boundary, lower_is_bad=True)
-    return {
+    result = {
         "state": state,
         "rule": rule,
         "boundary": _round(boundary),
         "deviation_pct": _round(deviation_pct),
     }
+    if kind == "unexcused_absence_floor":
+        result["boundary_unit"] = "STAFF"
+        result["trigger_count"] = _whole_number(trigger_count)
+    return result
 
 
 def _trend(
@@ -601,6 +686,13 @@ def _scope_completeness(kpis: list[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _exception_message(kpi: Mapping[str, Any], *, display_name: str) -> str:
+    if kpi.get("id") == "absence_leave_load":
+        count = _whole_number(kpi.get("unexcused_absence_count"))
+        return f"{display_name}: {count} staff absent without notice."
+    return f"Review {display_name}: {kpi['label']} has breached its stated threshold."
+
+
 def _top_priority(
     *,
     priority_pool: list[Mapping[str, Any]],
@@ -619,7 +711,7 @@ def _top_priority(
             "scope_display_name": selected["scope_display_name"],
             "kpi_id": selected["kpi_id"],
             "label": selected["label"],
-            "message": f"Review {selected['scope_display_name']}: {selected['label']} has breached its stated threshold.",
+            "message": selected.get("message") or f"Review {selected['scope_display_name']}: {selected['label']} has breached its stated threshold.",
             "advisory_only": True,
         }
 
@@ -655,7 +747,17 @@ def _top_priority(
 
 def _attendance_parts(payload: Mapping[str, Any] | None) -> dict[str, Any]:
     if payload is None:
-        return {"present": None, "rostered": None, "absence_leave": None, "warnings": []}
+        return {
+            "present": None,
+            "rostered": None,
+            "absence_leave": None,
+            "unexcused_absence": None,
+            "on_suspension": None,
+            "warnings": [],
+        }
+    metrics = payload.get("metrics") if isinstance(payload.get("metrics"), Mapping) else {}
+    if metrics:
+        return _attendance_parts_from_metrics(metrics)
     items = payload.get("items")
     counts: dict[str, int] = {}
     if isinstance(items, list) and items:
@@ -675,6 +777,8 @@ def _attendance_parts(payload: Mapping[str, Any] | None) -> dict[str, Any]:
             + counts.get("absent_without_notice", 0)
             + counts.get("on_suspension", 0)
         )
+        unexcused_absence = float(counts.get("absent_without_notice", 0) + counts.get("absent", 0))
+        on_suspension = float(counts.get("on_suspension", 0))
         known_statuses = {
             "present",
             "present_half",
@@ -690,16 +794,42 @@ def _attendance_parts(payload: Mapping[str, Any] | None) -> dict[str, Any]:
         unknown_count = sum(count for status, count in counts.items() if status not in known_statuses)
         rostered = present_count + half_day_count + absence_leave + unknown_count
         warnings = [f"attendance_unknown_status_count:{unknown_count}"] if unknown_count else []
-        return {"present": present, "rostered": rostered, "absence_leave": absence_leave, "warnings": warnings}
+        return {
+            "present": present,
+            "rostered": rostered,
+            "absence_leave": absence_leave,
+            "unexcused_absence": unexcused_absence,
+            "on_suspension": on_suspension,
+            "warnings": warnings,
+        }
 
-    metrics = payload.get("metrics") if isinstance(payload.get("metrics"), Mapping) else {}
+    return _attendance_parts_from_metrics(metrics)
+
+
+def _attendance_parts_from_metrics(metrics: Mapping[str, Any]) -> dict[str, Any]:
     present = _first_number(metrics.get("effective_active_count"), metrics.get("present_count"), metrics.get("active_count"))
     absent = _first_number(metrics.get("absent_count"), metrics.get("absent"), 0.0)
+    absent_with_notice = _first_number(metrics.get("absent_with_notice_count"), 0.0)
+    absent_without_notice = _first_number(metrics.get("absent_without_notice_count"), 0.0)
+    legacy_absent = _first_number(metrics.get("legacy_absent_count"))
+    if legacy_absent is None:
+        legacy_absent = max(0.0, absent - absent_with_notice - absent_without_notice)
     sick = _first_number(metrics.get("sick_count"), metrics.get("sick"), 0.0)
     leave = _first_number(metrics.get("leave_count"), metrics.get("annual_leave_count"), metrics.get("leave"), 0.0)
-    absence_leave = None if any(value is None for value in (absent, sick, leave)) else absent + sick + leave
-    rostered = None if present is None or absence_leave is None else present + absence_leave
-    return {"present": present, "rostered": rostered, "absence_leave": absence_leave, "warnings": []}
+    on_suspension = _first_number(metrics.get("on_suspension_count"), 0.0)
+    absence_leave = absent + sick + leave + on_suspension
+    unexcused_absence = absent_without_notice + legacy_absent
+    total_staff = _first_number(metrics.get("total_staff_records"), metrics.get("total_staff_listed"))
+    off = _first_number(metrics.get("off_count"), metrics.get("off"), 0.0)
+    rostered = total_staff - off if total_staff is not None else (None if present is None else present + absence_leave)
+    return {
+        "present": present,
+        "rostered": rostered,
+        "absence_leave": absence_leave,
+        "unexcused_absence": unexcused_absence,
+        "on_suspension": on_suspension,
+        "warnings": [],
+    }
 
 
 def _history_values(
@@ -714,6 +844,34 @@ def _history_values(
         if value is not None:
             values.append(float(value))
     return values
+
+
+def _load_unexcused_absence_floor(root: Path) -> int:
+    path = root / "config" / "thresholds.yaml"
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return 1
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"could not read unexcused absence threshold from {path}") from error
+    if not isinstance(payload, Mapping):
+        raise ValueError("config/thresholds.yaml must contain a mapping")
+    thresholds = payload.get("thresholds") or {}
+    if not isinstance(thresholds, Mapping):
+        raise ValueError("config/thresholds.yaml thresholds must contain a mapping")
+    attendance = thresholds.get("hr_attendance") or {}
+    if not isinstance(attendance, Mapping):
+        raise ValueError("config/thresholds.yaml hr_attendance must contain a mapping")
+    value = attendance.get("unexcused_absence_floor", 1)
+    if isinstance(value, bool):
+        raise ValueError("unexcused_absence_floor must be a positive whole number")
+    try:
+        floor = int(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError("unexcused_absence_floor must be a positive whole number") from error
+    if floor < 1 or floor != _to_number(value):
+        raise ValueError("unexcused_absence_floor must be a positive whole number")
+    return floor
 
 
 def _load_json(path: Path, *, branch: str, report_date: str) -> dict[str, Any] | None:
@@ -820,6 +978,13 @@ def _relative_gap(current: float, boundary: float, *, lower_is_bad: bool) -> flo
 
 def _round(value: float | None) -> float | None:
     return None if value is None else round(float(value), 4)
+
+
+def _whole_number(value: Any) -> int | float | None:
+    number = _to_number(value)
+    if number is None:
+        return None
+    return int(number) if number.is_integer() else number
 
 
 def _relative_path(root: Path, path: Path) -> str:
