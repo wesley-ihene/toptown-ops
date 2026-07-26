@@ -45,3 +45,7 @@ analytics/branch_daily/
 analytics/section_daily/
 analytics/staff_daily/
 STAFF/*.bak.*
+.env.morning_brief
+reports/brief/
+reports/completeness/
+reports/payroll/
