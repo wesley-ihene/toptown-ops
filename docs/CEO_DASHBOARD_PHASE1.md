@@ -37,7 +37,9 @@ The initial threshold rules are deliberately visible in the response:
 - stock release to sales: release value exceeds sales and is more than 15%
   above the trailing baseline;
 - attendance: below 90%;
-- absence/leave load: more than 15% above the trailing baseline.
+- absence/leave load: the displayed total remains staffing context, while the
+  exception fires only when unexcused absence reaches the configured staff-count
+  floor (`thresholds.hr_attendance.unexcused_absence_floor`, default `1`).
 
 ## Boundaries
 

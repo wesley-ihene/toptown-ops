@@ -132,18 +132,34 @@ def _kpi_card(kpi: Mapping[str, Any]) -> str:
     records = source.get("records") if isinstance(source.get("records"), list) else []
     issues = completeness.get("issues") if isinstance(completeness.get("issues"), list) else []
     inputs = completeness.get("sources_present") if isinstance(completeness.get("sources_present"), Mapping) else {}
+    absence_context = _absence_context(kpi)
     return f"""<article class="kpi {escape(state)}">
       <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(str(kpi.get('domain') or '').replace('_', ' '))}</div><h3>{escape(str(kpi.get('label') or 'Metric'))}</h3></div><span class="badge {escape(state)}">{escape(state)}</span></div>
       <div class="value">{_format_value(kpi.get('value'), str(kpi.get('unit') or ''))}</div>
       <div class="metric-grid">
         <div class="metric"><span class="meta-label">Trend</span><strong>{direction} {_pct(trend.get('change_pct'))}</strong><span class="fine">vs {escape(str(trend.get('comparison') or 'comparison').replace('_', ' '))}; {trend.get('sample_count', 0)}/{trend.get('expected_sample_count', 0)} samples</span></div>
         <div class="metric"><span class="meta-label">Target / baseline</span><strong>{_format_value(target.get('value'), str(kpi.get('unit') or ''))}</strong><span class="fine">Trailing 8-week median; {target.get('sample_count', 0)}/{target.get('expected_sample_count', 0)} samples</span></div>
-        <div class="metric wide"><span class="meta-label">Threshold</span><strong>{escape(state.title())} · boundary {_format_value(threshold.get('boundary'), str(kpi.get('unit') or ''))}</strong><span class="fine">{escape(str(threshold.get('rule') or 'Not defined'))}</span></div>
+        {absence_context}
+        <div class="metric wide"><span class="meta-label">Threshold</span><strong>{escape(state.title())} · boundary {_format_value(threshold.get('boundary'), str(threshold.get('boundary_unit') or kpi.get('unit') or ''))}</strong><span class="fine">{escape(str(threshold.get('rule') or 'Not defined'))}</span></div>
         <div class="metric"><span class="meta-label">Source</span><strong>{escape(str(source.get('system') or 'TAOP'))}</strong><span class="fine">{escape(str(source.get('description') or ''))}</span></div>
         <div class="metric"><span class="meta-label">Cadence</span><strong>{escape(str(kpi.get('cadence') or '').title())}</strong><span class="fine">Completeness: {escape(str(completeness.get('status') or 'unknown'))}</span></div>
       </div>
       <details><summary>Formula, trust, and traceability</summary><p class="fine"><strong>Formula:</strong> {escape(str(kpi.get('formula') or ''))}</p><p class="fine"><strong>Input coverage:</strong> {escape(', '.join(f'{key}={value}' for key, value in sorted(inputs.items())) if inputs else 'none')}</p><p class="fine"><strong>Completeness issues:</strong> {escape(', '.join(str(item) for item in issues) if issues else 'none')}</p><p class="fine"><strong>Records:</strong> {escape(', '.join(str(item) for item in records) if records else 'no current source record')}</p></details>
     </article>"""
+
+
+def _absence_context(kpi: Mapping[str, Any]) -> str:
+    measure = kpi.get("unexcused_absence")
+    if not isinstance(measure, Mapping):
+        return ""
+    return (
+        '<div class="metric"><span class="meta-label">Unexcused absence</span>'
+        f'<strong>{_format_value(measure.get("count"), "STAFF")} · {_format_value(measure.get("value"), "PERCENT")}</strong>'
+        '<span class="fine">Absent without notice plus legacy unclassified absence</span></div>'
+        '<div class="metric"><span class="meta-label">On suspension</span>'
+        f'<strong>{_format_value(kpi.get("on_suspension_count"), "STAFF")}</strong>'
+        '<span class="fine">Context only; does not trigger this exception</span></div>'
+    )
 
 
 def _scope_options(branches: list[Mapping[str, Any]], selected: str) -> str:
@@ -183,6 +199,8 @@ def _format_value(value: Any, unit: str) -> str:
         return f"{number:.2f}×"
     if unit == "ACTIVITIES_PER_STAFF":
         return f"{number:.2f}"
+    if unit == "STAFF":
+        return f"{number:,.0f} staff"
     return f"{number:,.2f}"
 
 
