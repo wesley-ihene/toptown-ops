@@ -30,6 +30,7 @@ from apps.data_capture.master_data import (
     SERVICE_SECTION_BRANCHES,
     add_staff_performance_service_sections,
 )
+from apps.data_capture.pipeline import build_structured_record
 from apps.data_capture.sick_leave import (
     SickLeavePolicy,
     load_sick_leave_policy,
@@ -419,6 +420,119 @@ def test_staff_performance_activity_gating_for_new_attendance_statuses(status, a
             )
 
 
+@pytest.mark.parametrize("score", ["-1", "6", "1.5"])
+def test_staff_performance_rejects_scores_outside_integer_zero_to_five(score):
+    with pytest.raises(SubmissionError, match="Arrangement score must be a whole number from 0 to 5"):
+        validate_staff_performance(
+            {
+                "report_date": date.today().isoformat(),
+                "staff": [{
+                    "staff_name": "Alice",
+                    "section": "Ladies",
+                    "role": "sales person",
+                    "items_moved": "1",
+                    "assisting": "0",
+                    "arrangement_score": score,
+                }],
+            },
+            roster=["Alice"],
+            sections=["Ladies"],
+            attendance={"Alice": "present"},
+        )
+
+
+def test_staff_performance_accepts_blank_scores_and_preserves_existing_metrics():
+    report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [{
+                "staff_name": "Alice",
+                "section": "Ladies",
+                "role": "sales person",
+                "items_moved": "2",
+                "assisting": "1",
+                "arrangement_score": "",
+                "display_score": "",
+                "performance_score": "",
+            }],
+        },
+        roster=["Alice"],
+        sections=["Ladies"],
+        attendance={"Alice": "present"},
+    )
+
+    assert report.lines[0]["arrangement_score"] is None
+    assert report.lines[0]["display_score"] is None
+    assert report.lines[0]["performance_score"] is None
+    assert report.metrics == {
+        "total_items_moved": 2,
+        "total_assisting": 1,
+        "staff_count": 1,
+        "avg_arrangement": None,
+        "avg_display": None,
+        "avg_performance": None,
+        "scored_staff_count": 0,
+    }
+
+
+def test_staff_performance_rejects_non_zero_score_for_not_at_work_staff():
+    with pytest.raises(SubmissionError, match="cannot have non-zero appraisal scores"):
+        validate_staff_performance(
+            {
+                "report_date": date.today().isoformat(),
+                "staff": [{
+                    "staff_name": "Alice",
+                    "section": "Ladies",
+                    "role": "sales person",
+                    "items_moved": "0",
+                    "assisting": "0",
+                    "arrangement_score": "4",
+                }],
+            },
+            roster=["Alice"],
+            sections=["Ladies"],
+            attendance={"Alice": "off"},
+        )
+
+
+def test_staff_performance_score_averages_use_scored_present_and_late_staff():
+    report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [
+                {
+                    "staff_name": "Alice", "section": "Ladies", "role": "sales person",
+                    "items_moved": "2", "assisting": "1",
+                    "arrangement_score": "5", "display_score": "4", "performance_score": "3",
+                },
+                {
+                    "staff_name": "Bob", "section": "Ladies", "role": "sales person",
+                    "items_moved": "1", "assisting": "2",
+                    "arrangement_score": "3", "display_score": "", "performance_score": "5",
+                },
+                {
+                    "staff_name": "Cara", "section": "Ladies", "role": "sales person",
+                    "items_moved": "0", "assisting": "0",
+                    "arrangement_score": "0", "display_score": "0", "performance_score": "0",
+                },
+            ],
+        },
+        roster=["Alice", "Bob", "Cara"],
+        sections=["Ladies"],
+        attendance={"Alice": "present", "Bob": "late", "Cara": "off"},
+    )
+
+    assert report.metrics == {
+        "total_items_moved": 3,
+        "total_assisting": 3,
+        "staff_count": 3,
+        "avg_arrangement": 4.0,
+        "avg_display": 4.0,
+        "avg_performance": 4.0,
+        "scored_staff_count": 2,
+    }
+
+
 def test_staff_performance_service_sections_are_valid_and_section_stays_strict():
     report = validate_staff_performance(
         {
@@ -599,6 +713,11 @@ def test_all_branch_service_sections_and_dropdown_labels_are_uniform(capture_app
     assert b'<option value="pricing_room">Pricing Room</option>' in page.data
     assert b'<option value="till">Till / Cashier</option>' in page.data
     assert b'<option value="supervision">Supervision / Floor</option>' in page.data
+    assert b'name="arrangement_score"' in page.data
+    assert b'name="display_score"' in page.data
+    assert b'name="performance_score"' in page.data
+    assert b"Items sold / moved" in page.data
+    assert b"Items assisting" in page.data
 
 
 def test_mixed_product_and_service_report_submits_and_renders_via_history(capture_app):
@@ -637,6 +756,9 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
             "section": ["Ladies", "till", "till", "supervision", "door", "pricing_room", ""],
             "items_moved": ["10", "0", "0", "0", "0", "0", "0"],
             "assisting": ["1", "2", "1", "3", "0", "4", "0"],
+            "arrangement_score": ["5", "4", "", "3", "", "", ""],
+            "display_score": ["4", "3", "", "5", "", "", ""],
+            "performance_score": ["3", "5", "", "4", "", "", ""],
         },
         follow_redirects=False,
     )
@@ -645,7 +767,8 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
 
     history = client.get("/history")
     detail = client.get(f"/reports/{report_id}")
-    assert history.status_code == detail.status_code == 200
+    confirmation = client.get(f"/submissions/{report_id}/confirmed")
+    assert history.status_code == detail.status_code == confirmation.status_code == 200
     assert report_id.encode() in history.data
     assert b'"section": "Ladies"' in detail.data
     assert detail.data.count(b'"section": "till"') == 2
@@ -653,6 +776,92 @@ def test_mixed_product_and_service_report_submits_and_renders_via_history(captur
     assert b'"section": "door"' in detail.data
     assert b'"section": "pricing_room"' in detail.data
     assert b'"section": null' in detail.data
+    assert b'"arrangement_score": 5' in detail.data
+    assert b'"display_score": 4' in detail.data
+    assert b'"performance_score": 3' in detail.data
+    assert b"Average arrangement" in detail.data
+    assert b"Average display" in confirmation.data
+    assert b"Average performance" in confirmation.data
+
+
+def test_old_scoreless_staff_performance_record_renders_in_history_and_confirmation(capture_app):
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    viewer = store.authenticate("alice", "safe-password-123")
+    old_report = ValidatedReport(
+        report_type="hr_performance",
+        report_date=date.today().isoformat(),
+        lines=({
+            "record_number": 1,
+            "staff_name": "Bob Cashier",
+            "section": "till",
+            "role": "cashier",
+            "items_moved": 2,
+            "assisting_count": 1,
+            "attendance_status": "present",
+        },),
+        metrics={"total_items_moved": 2, "total_assisting": 1, "staff_count": 1},
+        details={},
+    )
+    report_id = store.submit(
+        [old_report], branch="waigani", submitted_by=viewer["user_id"]
+    )[0]
+    client = capture_app.test_client()
+    assert _login(client).status_code == 302
+
+    history = client.get("/history")
+    detail = client.get(f"/reports/{report_id}")
+    confirmation = client.get(f"/submissions/{report_id}/confirmed")
+
+    assert history.status_code == detail.status_code == confirmation.status_code == 200
+    assert report_id.encode() in history.data
+    assert b"Average arrangement" in detail.data
+    assert b"Scored staff" in confirmation.data
+
+
+def test_appraisal_scores_stay_out_of_signal_outbox_and_structured_pipeline(capture_app):
+    report = validate_staff_performance(
+        {
+            "report_date": date.today().isoformat(),
+            "staff": [{
+                "staff_name": "Bob Cashier",
+                "section": "till",
+                "role": "cashier",
+                "items_moved": "2",
+                "assisting": "1",
+                "arrangement_score": "5",
+                "display_score": "4",
+                "performance_score": "3",
+            }],
+        },
+        roster=["Bob Cashier"],
+        sections=["till"],
+        attendance={"Bob Cashier": "present"},
+    )
+    store: CaptureStore = capture_app.extensions["capture_store"]
+    viewer = store.authenticate("alice", "safe-password-123")
+    report_id = store.submit(
+        [report], branch="waigani", submitted_by=viewer["user_id"]
+    )[0]
+
+    stored = store.get_report(report_id, viewer=viewer)
+    outbox_event = json.loads(store.pending_outbox()[0]["payload_json"])
+    structured = build_structured_record({
+        **outbox_event,
+        "lines": list(report.lines),
+        "metrics": report.metrics,
+    })
+    forbidden = {
+        "arrangement_score", "display_score", "performance_score",
+        "avg_arrangement", "avg_display", "avg_performance", "scored_staff_count",
+    }
+
+    assert stored["lines"][0]["arrangement_score"] == 5
+    assert stored["metrics"]["avg_performance"] == 3.0
+    assert forbidden.isdisjoint(outbox_event["lines"][0])
+    assert forbidden.isdisjoint(outbox_event["metrics"])
+    assert forbidden.isdisjoint(structured["items"][0])
+    assert forbidden.isdisjoint(structured["metrics"])
+    assert structured["items"][0]["activity_score"] == 2
 
 
 def test_attendance_form_offers_new_choices_and_non_blocking_suspension_reminder(capture_app):

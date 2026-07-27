@@ -56,8 +56,11 @@
       <label>Staff Name<select name="staff_name" required><option value="">Select staff</option>{% for person in roster %}<option>{{ person }}</option>{% endfor %}</select></label>
       <label>Role<select name="staff_role" required>{% for role in staff_roles %}<option{% if role in staff_role_sections %} data-default-section="{{ staff_role_sections[role] }}"{% endif %}>{{ role }}</option>{% endfor %}</select></label>
       <label>Section<select name="section" required><option value="">Select section</option>{% for section in section_choices %}<option value="{{ section.canonical }}">{{ section.label }}</option>{% endfor %}</select></label>
-      <label>Total Items Moved<input class="items-moved" name="items_moved" type="number" min="0" step="1" inputmode="numeric" required></label>
-      <label>Assisting<input class="assisting" name="assisting" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Items sold / moved<input class="items-moved" name="items_moved" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Items assisting<input class="assisting" name="assisting" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Arrangement (0–5, optional)<input name="arrangement_score" type="number" min="0" max="5" step="1" inputmode="numeric"></label>
+      <label>Display (0–5, optional)<input name="display_score" type="number" min="0" max="5" step="1" inputmode="numeric"></label>
+      <label>Performance (0–5, optional)<input name="performance_score" type="number" min="0" max="5" step="1" inputmode="numeric"></label>
     </article>
   </div><button class="secondary add-row" type="button" data-target="staff">Add staff</button></section>
   <section class="panel"><h2>Calculated totals</h2><div class="metrics"><div>Total items moved<strong data-total="moved">0</strong></div><div>Total assisting<strong data-total="assisting">0</strong></div></div></section>

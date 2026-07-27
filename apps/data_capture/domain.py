@@ -226,6 +226,9 @@ def validate_staff_performance(
     lines: list[dict[str, Any]] = []
     moved_total = 0
     assisting_total = 0
+    scored_staff_count = 0
+    score_totals = {"arrangement": 0, "display": 0, "performance": 0}
+    score_counts = {"arrangement": 0, "display": 0, "performance": 0}
     for index, raw in enumerate(raw_rows, 1):
         staff_name = _known_name(raw.get("staff_name"), roster_by_key, f"Staff row {index} name", errors)
         role = _text(raw.get("role")).casefold()
@@ -244,9 +247,19 @@ def validate_staff_performance(
         seen.add(identity)
         moved = _integer(raw.get("items_moved"), f"{staff_name or f'Staff row {index}'} Total Items Moved", errors)
         assisting = _integer(raw.get("assisting"), f"{staff_name or f'Staff row {index}'} Assisting", errors)
+        scores = {
+            name: _optional_score(
+                raw.get(f"{name}_score"),
+                f"{staff_name or f'Staff row {index}'} {name.title()} score",
+                errors,
+            )
+            for name in ("arrangement", "display", "performance")
+        }
         status = attendance.get(identity)
         if status in ABSENT_ACTIVITY_STATUSES and (moved or assisting):
             errors.append(f"{staff_name} is marked {status} in attendance and cannot have non-zero activity.")
+        if status in ABSENT_ACTIVITY_STATUSES and any(score for score in scores.values()):
+            errors.append(f"{staff_name} is marked {status} in attendance and cannot have non-zero appraisal scores.")
         lines.append(
             {
                 "record_number": index,
@@ -255,18 +268,36 @@ def validate_staff_performance(
                 "role": role,
                 "items_moved": moved,
                 "assisting_count": assisting,
+                "arrangement_score": scores["arrangement"],
+                "display_score": scores["display"],
+                "performance_score": scores["performance"],
                 "attendance_status": status,
             }
         )
         moved_total += moved
         assisting_total += assisting
+        if status not in ABSENT_ACTIVITY_STATUSES:
+            if any(score is not None for score in scores.values()):
+                scored_staff_count += 1
+            for name, score in scores.items():
+                if score is not None:
+                    score_totals[name] += score
+                    score_counts[name] += 1
     if errors:
         raise SubmissionError(errors, warnings=warnings)
     return ValidatedReport(
         report_type="hr_performance",
         report_date=report_date,
         lines=tuple(lines),
-        metrics={"total_items_moved": moved_total, "total_assisting": assisting_total, "staff_count": len(lines)},
+        metrics={
+            "total_items_moved": moved_total,
+            "total_assisting": assisting_total,
+            "staff_count": len(lines),
+            "avg_arrangement": _score_average(score_totals["arrangement"], score_counts["arrangement"]),
+            "avg_display": _score_average(score_totals["display"], score_counts["display"]),
+            "avg_performance": _score_average(score_totals["performance"], score_counts["performance"]),
+            "scored_staff_count": scored_staff_count,
+        },
         details={},
         warnings=tuple(warnings),
     )
@@ -436,6 +467,27 @@ def _integer(value: Any, label: str, errors: list[str]) -> int:
     except (InvalidOperation, OverflowError, ValueError):
         errors.append(f"{label} must be a non-negative whole number.")
         return 0
+
+
+def _optional_score(value: Any, label: str, errors: list[str]) -> int | None:
+    text = str(value if value is not None else "").strip()
+    if not text:
+        return None
+    try:
+        number = Decimal(text)
+        if not number.is_finite() or number != number.to_integral_value():
+            raise ValueError
+        score = int(number)
+        if not 0 <= score <= 5:
+            raise ValueError
+        return score
+    except (InvalidOperation, OverflowError, ValueError):
+        errors.append(f"{label} must be a whole number from 0 to 5.")
+        return None
+
+
+def _score_average(total: int, count: int) -> float | None:
+    return round(total / count, 2) if count else None
 
 
 def _rows(value: Any) -> list[dict[str, Any]]:

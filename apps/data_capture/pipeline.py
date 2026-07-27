@@ -141,8 +141,24 @@ def build_structured_record(event: dict[str, Any]) -> dict[str, Any]:
             "notes": [details["notes"]] if details.get("notes") else [],
         }
     elif report_type == "hr_performance":
-        base["items"] = [{**line, "activity_score": line["items_moved"], "duty_status": "on_duty", "raw_section": line["section"]} for line in lines]
-        base["metrics"] = metrics
+        line_fields = (
+            "record_number", "staff_name", "section", "role", "items_moved",
+            "assisting_count", "attendance_status",
+        )
+        base["items"] = [
+            {
+                **{key: line.get(key) for key in line_fields},
+                "activity_score": line["items_moved"],
+                "duty_status": "on_duty",
+                "raw_section": line["section"],
+            }
+            for line in lines
+        ]
+        base["metrics"] = {
+            key: metrics[key]
+            for key in ("total_items_moved", "total_assisting", "staff_count")
+            if key in metrics
+        }
     elif report_type == "hr_attendance":
         score = {
             "present": 1,

@@ -614,6 +614,7 @@ class CaptureStore:
                     )
                 action = "report_corrected" if previous_id else "report_submitted"
                 self._audit(connection, submitted_by, action, report_id, {"version": version, "supersedes_report_id": previous_id})
+                signal_lines, signal_metrics = _downstream_values(report)
                 outbox_payload = {
                     "report_id": report_id,
                     "report_type": report.report_type,
@@ -624,8 +625,8 @@ class CaptureStore:
                     "submitted_by_name": actor["full_name"],
                     "submitted_at": now,
                     "change_reason": str(change_reason).strip() if previous_id else None,
-                    "lines": list(report.lines),
-                    "metrics": report.metrics,
+                    "lines": signal_lines,
+                    "metrics": signal_metrics,
                     "details": report.details,
                     "warnings": list(report.warnings),
                 }
@@ -797,6 +798,27 @@ def _weight_grams(value: Any) -> int | None:
 
 def _optional_int(value: Any) -> int | None:
     return int(value) if value not in (None, "") else None
+
+
+def _downstream_values(report: ValidatedReport) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Keep advisory-only appraisal values outside the signal outbox."""
+
+    if report.report_type != "hr_performance":
+        return list(report.lines), report.metrics
+    line_fields = (
+        "record_number",
+        "staff_name",
+        "section",
+        "role",
+        "items_moved",
+        "assisting_count",
+        "attendance_status",
+    )
+    metric_fields = ("total_items_moved", "total_assisting", "staff_count")
+    return (
+        [{key: line.get(key) for key in line_fields} for line in report.lines],
+        {key: report.metrics[key] for key in metric_fields},
+    )
 
 
 def _first_present(value: dict[str, Any], *keys: str) -> Any:

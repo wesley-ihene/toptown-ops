@@ -517,6 +517,8 @@ def _request_data(form_type: str) -> dict[str, Any]:
         data["staff"] = _parallel_rows({
             "staff_name": "staff_name", "section": "section", "role": "staff_role",
             "items_moved": "items_moved", "assisting": "assisting",
+            "arrangement_score": "arrangement_score", "display_score": "display_score",
+            "performance_score": "performance_score",
         })
     elif form_type == "attendance":
         names = request.form.getlist("attendance_name")
