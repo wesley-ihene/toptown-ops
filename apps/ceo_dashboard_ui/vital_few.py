@@ -103,7 +103,7 @@ def render_vital_few_dashboard(
     </form>
     <section class="panel priority">
       <div class="priority-icon">01</div>
-      <div><div class="eyebrow" style="color:var(--amber)">Today’s single priority</div><h2>{escape(str(priority.get('scope_display_name') or 'All branches'))}</h2><p>{escape(str(priority.get('message') or 'No priority is available.'))}</p></div>
+      <div><div class="eyebrow" style="color:var(--amber)">Today’s single priority</div><h2>{escape(str(priority.get('scope_display_name') or 'All branches'))}</h2><div class="fine"><strong>Owner: {escape(str(priority.get('owner') or 'unassigned'))}</strong></div><p>{escape(str(priority.get('message') or 'No priority is available.'))}</p></div>
     </section>
     <div class="section-head">
       <div><h2>{escape(str(selected_scope.get('display_name') or 'All branches'))}</h2><p>{len(visible_kpis)} exception{'s' if len(visible_kpis) != 1 else ''} shown · data completeness {_completeness_text(selected_scope.get('data_completeness'))}</p></div>
@@ -134,7 +134,7 @@ def _kpi_card(kpi: Mapping[str, Any]) -> str:
     inputs = completeness.get("sources_present") if isinstance(completeness.get("sources_present"), Mapping) else {}
     absence_context = _absence_context(kpi)
     return f"""<article class="kpi {escape(state)}">
-      <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(str(kpi.get('domain') or '').replace('_', ' '))}</div><h3>{escape(str(kpi.get('label') or 'Metric'))}</h3></div><span class="badge {escape(state)}">{escape(state)}</span></div>
+      <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(str(kpi.get('domain') or '').replace('_', ' '))}</div><h3>{escape(str(kpi.get('label') or 'Metric'))}</h3><span class="fine"><strong>Owner: {escape(str(kpi.get('owner') or 'unassigned'))}</strong></span></div><span class="badge {escape(state)}">{escape(state)}</span></div>
       <div class="value">{_format_value(kpi.get('value'), str(kpi.get('unit') or ''))}</div>
       <div class="metric-grid">
         <div class="metric"><span class="meta-label">Trend</span><strong>{direction} {_pct(trend.get('change_pct'))}</strong><span class="fine">vs {escape(str(trend.get('comparison') or 'comparison').replace('_', ' '))}; {trend.get('sample_count', 0)}/{trend.get('expected_sample_count', 0)} samples</span></div>

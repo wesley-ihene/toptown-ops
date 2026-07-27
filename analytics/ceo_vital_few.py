@@ -33,6 +33,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "PGK_PER_HOUR",
         "cadence": "daily",
         "threshold_kind": "below_baseline_15",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
         "source": "TAOP sales analytics",
     },
@@ -44,6 +45,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "PERCENT",
         "cadence": "daily",
         "threshold_kind": "below_baseline_two_days",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when below the trailing 8-week median for two consecutive calendar days.",
         "source": "TAOP sales analytics",
     },
@@ -55,6 +57,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "PGK_PER_STAFF",
         "cadence": "daily",
         "threshold_kind": "below_baseline_15",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
         "source": "TAOP sales and staff-performance analytics",
     },
@@ -66,6 +69,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "RATIO",
         "cadence": "weekly",
         "threshold_kind": "stock_piling",
+        "owner_role": "pricing_clerk",
         "threshold_rule": "Flag when release value exceeds sales and is more than 15% above the trailing 8-week median.",
         "source": "TAOP bale-release and sales records",
     },
@@ -77,6 +81,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "PERCENT",
         "cadence": "daily",
         "threshold_kind": "attendance_floor",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when attendance is below 90%.",
         "source": "TAOP attendance records",
     },
@@ -88,6 +93,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "PERCENT",
         "cadence": "daily",
         "threshold_kind": "unexcused_absence_floor",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when the unexcused absence count reaches the configured floor.",
         "source": "TAOP attendance records",
     },
@@ -99,6 +105,7 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "unit": "ACTIVITIES_PER_STAFF",
         "cadence": "daily",
         "threshold_kind": "below_baseline_15",
+        "owner_role": "supervisor",
         "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
         "source": "TAOP staff-performance analytics",
     },
@@ -123,6 +130,7 @@ def build_phase1_dashboard(
     branches = sorted(CANONICAL_BRANCHES)
     base_root = Path(root) if root is not None else REPO_ROOT
     unexcused_absence_floor = _load_unexcused_absence_floor(base_root)
+    branch_owners = _load_branch_owners(base_root)
     dates = [selected_date - timedelta(days=offset) for offset in range(HISTORY_DAYS - 1, -1, -1)]
     branch_series = {
         branch_slug: {
@@ -147,6 +155,7 @@ def build_phase1_dashboard(
             report_date=selected_date,
             series=branch_series[branch_slug],
             unexcused_absence_floor=unexcused_absence_floor,
+            branch_owners=branch_owners,
         )
         for branch_slug in branches
     ]
@@ -157,6 +166,7 @@ def build_phase1_dashboard(
         report_date=selected_date,
         series=enterprise_series,
         unexcused_absence_floor=unexcused_absence_floor,
+        branch_owners=branch_owners,
     )
     priority_pool = (
         next((scope["exceptions"] for scope in branch_scopes if scope["scope_id"] == selected_branch), [])
@@ -211,6 +221,7 @@ def _build_scope(
     report_date: date,
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
     unexcused_absence_floor: int,
+    branch_owners: Mapping[str, Mapping[str, str]],
 ) -> dict[str, Any]:
     kpis = [
         _build_kpi(
@@ -221,6 +232,14 @@ def _build_scope(
         )
         for spec in _KPI_SPECS
     ]
+    for kpi in kpis:
+        kpi["owner_role"] = str(kpi["owner_role"])
+        kpi["owner"] = _owner_for_kpi(
+            scope=scope,
+            scope_id=scope_id,
+            owner_role=kpi["owner_role"],
+            branch_owners=branch_owners,
+        )
     exceptions = [
         {
             "scope": scope,
@@ -229,11 +248,13 @@ def _build_scope(
             "kpi_id": kpi["id"],
             "label": kpi["label"],
             "domain": kpi["domain"],
+            "owner_role": kpi["owner_role"],
+            "owner": kpi["owner"],
             "value": kpi["value"],
             "unit": kpi["unit"],
             "threshold": kpi["threshold"],
             "data_completeness": kpi["data_completeness"],
-            "message": _exception_message(kpi, display_name=display_name),
+            "message": _exception_message(kpi, display_name=display_name, owner=kpi["owner"]),
         }
         for kpi in kpis
         if kpi["threshold"]["state"] == "breach"
@@ -302,6 +323,7 @@ def _build_kpi(
     kpi = {
         "id": kpi_id,
         "domain": spec["domain"],
+        "owner_role": spec["owner_role"],
         "label": spec["label"],
         "formula": spec["formula"],
         "value": _round(current.get("value")),
@@ -686,11 +708,11 @@ def _scope_completeness(kpis: list[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _exception_message(kpi: Mapping[str, Any], *, display_name: str) -> str:
+def _exception_message(kpi: Mapping[str, Any], *, display_name: str, owner: str) -> str:
     if kpi.get("id") == "absence_leave_load":
         count = _whole_number(kpi.get("unexcused_absence_count"))
-        return f"{display_name}: {count} staff absent without notice."
-    return f"Review {display_name}: {kpi['label']} has breached its stated threshold."
+        return f"{display_name} — {owner}: {count} staff absent without notice."
+    return f"{display_name} — {owner}: {str(kpi['label']).lower()} breached."
 
 
 def _top_priority(
@@ -704,6 +726,11 @@ def _top_priority(
             priority_pool,
             key=lambda item: (-float(item["threshold"].get("deviation_pct") or 0), str(item["scope_id"]), str(item["kpi_id"])),
         )[0]
+        priority_message = (
+            f"Priority: {selected['message']}"
+            if selected["scope"] == "branch"
+            else f"Priority: Owner: CEO — {str(selected['label']).lower()} breached."
+        )
         return {
             "kind": "threshold_breach",
             "report_date": report_date.isoformat(),
@@ -711,7 +738,9 @@ def _top_priority(
             "scope_display_name": selected["scope_display_name"],
             "kpi_id": selected["kpi_id"],
             "label": selected["label"],
-            "message": selected.get("message") or f"Review {selected['scope_display_name']}: {selected['label']} has breached its stated threshold.",
+            "owner_role": selected["owner_role"],
+            "owner": selected["owner"],
+            "message": priority_message,
             "advisory_only": True,
         }
 
@@ -730,7 +759,9 @@ def _top_priority(
             "scope_display_name": scope["display_name"],
             "kpi_id": kpi["id"],
             "label": kpi["label"],
-            "message": f"Review data completeness for {scope['display_name']}: {kpi['label']} is unavailable.",
+            "owner_role": kpi["owner_role"],
+            "owner": kpi["owner"],
+            "message": _data_gap_priority_message(scope=scope, kpi=kpi),
             "advisory_only": True,
         }
     return {
@@ -740,9 +771,41 @@ def _top_priority(
         "scope_display_name": "All branches",
         "kpi_id": None,
         "label": "No Phase 1 exception",
-        "message": "No Phase 1 KPI threshold breach requires attention for this reporting date.",
+        "owner_role": "ceo",
+        "owner": "CEO",
+        "message": "Priority: Owner: CEO — no Phase 1 KPI threshold breach requires attention for this reporting date.",
         "advisory_only": True,
     }
+
+
+def _data_gap_priority_message(*, scope: Mapping[str, Any], kpi: Mapping[str, Any]) -> str:
+    display_name = str(scope["display_name"])
+    owner = str(kpi["owner"])
+    report_name = _missing_report_name(kpi)
+    if report_name is not None:
+        return f"Priority: {display_name} — {owner}: no {report_name} report filed."
+    return f"Priority: {display_name} — {owner}: {str(kpi['label']).lower()} data unavailable."
+
+
+def _missing_report_name(kpi: Mapping[str, Any]) -> str | None:
+    completeness = kpi.get("data_completeness")
+    sources = completeness.get("sources_present") if isinstance(completeness, Mapping) else None
+    if not isinstance(sources, Mapping):
+        return None
+    kpi_id = str(kpi.get("id") or "")
+    expected_sources = {
+        "sales_per_labor_hour": (("sales", "sales"),),
+        "conversion_rate": (("sales", "sales"),),
+        "sales_per_active_staff": (("sales", "sales"), ("staff_performance", "staff-performance")),
+        "stock_release_to_sales": (("bale_release", "bale-release"), ("sales", "sales")),
+        "attendance_rate": (("attendance", "attendance"),),
+        "absence_leave_load": (("attendance", "attendance"),),
+        "staff_productivity": (("staff_performance", "staff-performance"),),
+    }
+    for source_key, report_name in expected_sources.get(kpi_id, ()):
+        if not sources.get(source_key):
+            return report_name
+    return None
 
 
 def _attendance_parts(payload: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -872,6 +935,49 @@ def _load_unexcused_absence_floor(root: Path) -> int:
     if floor < 1 or floor != _to_number(value):
         raise ValueError("unexcused_absence_floor must be a positive whole number")
     return floor
+
+
+def _load_branch_owners(root: Path) -> dict[str, dict[str, str]]:
+    path = root / "config" / "branch_owners.yaml"
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"could not read branch owners from {path}") from error
+    if not isinstance(payload, Mapping):
+        raise ValueError("config/branch_owners.yaml must contain a mapping")
+    configured = payload.get("branch_owners") or {}
+    if not isinstance(configured, Mapping):
+        raise ValueError("config/branch_owners.yaml branch_owners must contain a mapping")
+    owners: dict[str, dict[str, str]] = {}
+    for branch, roles in configured.items():
+        if not isinstance(roles, Mapping):
+            raise ValueError(f"branch owner entry for {branch} must contain a mapping")
+        owners[str(branch)] = {}
+        for role, owner in roles.items():
+            if owner is None or (isinstance(owner, str) and not owner.strip()):
+                continue
+            if not isinstance(owner, str):
+                raise ValueError(f"branch owner for {branch}.{role} must be text")
+            owners[str(branch)][str(role)] = owner.strip()
+    return owners
+
+
+def _owner_for_kpi(
+    *,
+    scope: str,
+    scope_id: str,
+    owner_role: str,
+    branch_owners: Mapping[str, Mapping[str, str]],
+) -> str:
+    if scope != "branch":
+        return "CEO"
+    roles = branch_owners.get(scope_id)
+    if not isinstance(roles, Mapping):
+        return "unassigned"
+    owner = roles.get(owner_role)
+    return str(owner).strip() if isinstance(owner, str) and owner.strip() else "unassigned"
 
 
 def _load_json(path: Path, *, branch: str, report_date: str) -> dict[str, Any] | None:

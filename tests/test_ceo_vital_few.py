@@ -39,7 +39,15 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     assert by_id["staff_productivity"]["data_completeness"]["status"] == "complete"
     assert by_id["attendance_rate"]["source"]["records"]
     assert waigani["exception_count"] == 6
+    exceptions = {item["kpi_id"]: item for item in waigani["exceptions"]}
+    assert exceptions["sales_per_labor_hour"]["owner"] == "Francis Ano"
+    assert exceptions["sales_per_labor_hour"]["owner_role"] == "supervisor"
+    assert exceptions["stock_release_to_sales"]["owner"] == "Moviyo Alex"
+    assert exceptions["stock_release_to_sales"]["owner_role"] == "pricing_clerk"
+    assert all(f"Waigani — {item['owner']}:" in item["message"] for item in waigani["exceptions"])
     assert payload["top_priority"]["advisory_only"] is True
+    assert payload["top_priority"]["message"].startswith("Priority: Waigani — ")
+    assert payload["top_priority"]["owner"] in payload["top_priority"]["message"]
     assert payload["gated_domains"][0]["status"] == "blocked"
     assert "revenue is not profit" in payload["gated_domains"][0]["reason"].lower()
 
@@ -73,6 +81,8 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert "Source" in default_html
     assert "Cadence" in default_html
     assert "Revenue is not profit" in default_html
+    assert "Owner: Francis Ano" in default_html
+    assert "Owner: Moviyo Alex" in default_html
 
     full_page = dispatch_http_request(
         method="GET",
@@ -108,9 +118,85 @@ def test_unexcused_absence_breaches_and_names_branch_and_count(
     assert absence["threshold"]["state"] == "breach"
     assert absence["threshold"]["boundary"] == 1.0
     assert next(item for item in waigani["exceptions"] if item["kpi_id"] == "absence_leave_load")["message"] == (
-        "Waigani: 1 staff absent without notice."
+        "Waigani — Francis Ano: 1 staff absent without notice."
     )
-    assert payload["top_priority"]["message"] == "Waigani: 1 staff absent without notice."
+    assert payload["top_priority"]["message"] == "Priority: Waigani — Francis Ano: 1 staff absent without notice."
+
+
+def test_missing_staff_performance_report_names_supervisor(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    current_path = tmp_path / "analytics" / "branch_daily" / "waigani" / "2026-03-04.json"
+    current = json.loads(current_path.read_text(encoding="utf-8"))
+    current.update(
+        gross_sales=1000.0,
+        active_staff_count=None,
+        total_items_moved=None,
+        total_assisting_count=None,
+    )
+    _write_json(current_path, current)
+    _write_attendance(
+        tmp_path,
+        branch="waigani",
+        report_date="2026-03-04",
+        statuses=["present"] * 10,
+    )
+    _write_json(
+        tmp_path / "records" / "structured" / "pricing_stock_release" / "waigani" / "2026-03-04.json",
+        {
+            "branch_slug": "waigani",
+            "report_date": "2026-03-04",
+            "status": "accepted",
+            "metrics": {"total_amount": 50.0},
+            "warnings": [],
+        },
+    )
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+
+    assert payload["top_priority"]["kind"] == "data_gap"
+    assert payload["top_priority"]["owner"] == "Francis Ano"
+    assert payload["top_priority"]["message"] == (
+        "Priority: Waigani — Francis Ano: no staff-performance report filed."
+    )
+
+
+@pytest.mark.parametrize(
+    "owner_config",
+    [
+        'branch_owners:\n  another_branch: { pricing_clerk: "Someone" }\n',
+        'branch_owners:\n  waigani: { supervisor: "Francis Ano" }\n',
+    ],
+    ids=["branch_not_configured", "role_not_configured"],
+)
+def test_unknown_branch_or_role_owner_is_unassigned(tmp_path: Path, owner_config: str) -> None:
+    _seed_history(tmp_path)
+    config_path = tmp_path / "config" / "branch_owners.yaml"
+    config_path.write_text(owner_config, encoding="utf-8")
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    stock_exception = next(
+        item for item in waigani["exceptions"] if item["kpi_id"] == "stock_release_to_sales"
+    )
+
+    assert stock_exception["owner"] == "unassigned"
+    assert "Waigani — unassigned:" in stock_exception["message"]
+
+
+def test_editing_owner_config_changes_displayed_owner(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    config_path = tmp_path / "config" / "branch_owners.yaml"
+    config_path.write_text(
+        'branch_owners:\n  waigani: { supervisor: "New Supervisor", pricing_clerk: "New Clerk" }\n',
+        encoding="utf-8",
+    )
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    by_id = {item["kpi_id"]: item for item in waigani["exceptions"]}
+
+    assert by_id["sales_per_labor_hour"]["owner"] == "New Supervisor"
+    assert by_id["stock_release_to_sales"]["owner"] == "New Clerk"
 
 
 def test_excused_only_absence_stays_healthy_above_old_zero_baseline(tmp_path: Path) -> None:
@@ -197,6 +283,7 @@ def test_existing_deprecated_ceo_routes_remain_hidden(tmp_path: Path) -> None:
 
 
 def _seed_history(root: Path) -> None:
+    _write_owner_config(root)
     selected = date(2026, 3, 4)
     for offset in range(62, -1, -1):
         report_date = selected - timedelta(days=offset)
@@ -257,6 +344,7 @@ def _seed_history(root: Path) -> None:
 
 
 def _seed_attendance_history(root: Path, *, branch: str, current_statuses: list[str]) -> None:
+    _write_owner_config(root)
     selected = date(2026, 3, 4)
     for offset in range(56, -1, -1):
         report_date = selected - timedelta(days=offset)
@@ -296,6 +384,19 @@ def _write_attendance(root: Path, *, branch: str, report_date: str, statuses: li
             },
             "warnings": [],
         },
+    )
+
+
+def _write_owner_config(root: Path) -> None:
+    path = root / "config" / "branch_owners.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "branch_owners:\n"
+        '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'
+        '  bena_road: { supervisor: "Lisah Gane", pricing_clerk: "Erick Tobby" }\n'
+        '  lae_5th_street: { supervisor: "Joycelyn Alu", pricing_clerk: "Goinake Ihene" }\n'
+        '  lae_malaita: { supervisor: "Renate Norman", pricing_clerk: "Kerry Iki" }\n',
+        encoding="utf-8",
     )
 
 

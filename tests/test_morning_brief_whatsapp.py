@@ -25,7 +25,7 @@ def test_compute_brief_reuses_vital_few_values_and_handles_incomplete_data(
     assert brief.date_label == "Sun 26 Jul"
     assert brief.sales_and_trend == "K240 partial (▼40% vs 7-day avg)"
     assert brief.priority == (
-        "Review Waigani: Sales per active staff has breached its stated threshold."
+        "Priority: Waigani — Francis Ano: sales per active staff breached."
     )
     assert brief.watch == "Waigani: Sales per active staff 60% below baseline."
     assert brief.completeness == "3/4 branches complete"
@@ -104,6 +104,7 @@ def test_dry_run_prints_payload_writes_log_and_never_calls_http(
     assert output.count('"type": "template"') == 2
     assert output.count('"type": "text"') == 10
     assert '"code": "en_US"' in output
+    assert "Priority: Waigani — Francis Ano: sales per active staff breached." in output
     assert "status=dry-run" in output
     log_path = tmp_path / "reports" / "brief" / "2026-07-26.log"
     assert log_path.is_file()
@@ -164,6 +165,16 @@ def test_live_run_posts_each_recipient_and_returns_nonzero_on_failure(
 
 
 def _seed_fixture(root: Path, *, missing_current_branch: str | None = None) -> None:
+    owner_path = root / "config" / "branch_owners.yaml"
+    owner_path.parent.mkdir(parents=True, exist_ok=True)
+    owner_path.write_text(
+        "branch_owners:\n"
+        '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'
+        '  bena_road: { supervisor: "Lisah Gane", pricing_clerk: "Erick Tobby" }\n'
+        '  lae_5th_street: { supervisor: "Joycelyn Alu", pricing_clerk: "Goinake Ihene" }\n'
+        '  lae_malaita: { supervisor: "Renate Norman", pricing_clerk: "Kerry Iki" }\n',
+        encoding="utf-8",
+    )
     for offset in range(62, -1, -1):
         report_date = REPORT_DATE - timedelta(days=offset)
         for branch in BRANCHES:
