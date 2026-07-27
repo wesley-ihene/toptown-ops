@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 import json
 from pathlib import Path
@@ -24,9 +24,7 @@ def test_compute_brief_reuses_vital_few_values_and_handles_incomplete_data(
 
     assert brief.date_label == "Sun 26 Jul"
     assert brief.sales_and_trend == "K240 partial (▼40% vs 7-day avg)"
-    assert brief.priority == (
-        "Priority: Waigani — Francis Ano: sales per active staff breached."
-    )
+    assert brief.priority == "Waigani — Francis Ano: sales per active staff breached."
     assert brief.watch == "Waigani: Sales per active staff 60% below baseline."
     assert brief.completeness == "3/4 branches complete"
     assert all("\n" not in value for value in brief.variables())
@@ -104,11 +102,34 @@ def test_dry_run_prints_payload_writes_log_and_never_calls_http(
     assert output.count('"type": "template"') == 2
     assert output.count('"type": "text"') == 10
     assert '"code": "en_US"' in output
-    assert "Priority: Waigani — Francis Ano: sales per active staff breached." in output
+    assert '"text": "Waigani — Francis Ano: sales per active staff breached."' in output
+    assert '"text": "Priority: Waigani' not in output
     assert "status=dry-run" in output
     log_path = tmp_path / "reports" / "brief" / "2026-07-26.log"
     assert log_path.is_file()
     assert "WHATSAPP_ACCESS_TOKEN" not in log_path.read_text(encoding="utf-8")
+
+
+def test_no_date_defaults_to_yesterday_in_png(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _seed_fixture(tmp_path)
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "phone-id-123")
+    monkeypatch.setenv("WHATSAPP_BRIEF_RECIPIENTS", "67570000000")
+    monkeypatch.setenv("WHATSAPP_BRIEF_TEMPLATE", "ceo_morning_brief")
+    monkeypatch.delenv("WHATSAPP_ACCESS_TOKEN", raising=False)
+
+    exit_code = morning_brief.main(
+        ["--dry-run"],
+        repo_root=tmp_path,
+        now=datetime(2026, 7, 26, 20, 45, tzinfo=timezone.utc),
+    )
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "Morning CEO brief — 2026-07-26 (PNG)" in output
+    assert "Date: Sun 26 Jul" in output
+    assert "Completeness: 4/4 branches complete" in output
 
 
 def test_live_run_posts_each_recipient_and_returns_nonzero_on_failure(

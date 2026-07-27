@@ -336,7 +336,8 @@ def _source_present(kpi: object, source: str) -> bool:
 def _priority_text(dashboard: Mapping[str, Any]) -> str:
     priority = dashboard.get("top_priority")
     if isinstance(priority, Mapping) and priority.get("message"):
-        return _single_line(str(priority["message"]))
+        message = _single_line(str(priority["message"]))
+        return message.removeprefix("Priority:").lstrip()
     return "No priority is available for this reporting date."
 
 
