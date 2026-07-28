@@ -24,6 +24,19 @@ def render_vital_few_dashboard(
         selected_scope = next((item for item in branches if item.get("scope_id") == selected_scope_id), enterprise)
     kpis = list(selected_scope.get("kpis") or [])
     visible_kpis = kpis if show_all else [kpi for kpi in kpis if _nested(kpi, "threshold", "state") == "breach"]
+    scoreboard = selected_scope.get("scoreboard") if isinstance(selected_scope.get("scoreboard"), Mapping) else {}
+    role_signals = []
+    if selected_scope_id == "enterprise":
+        for branch_scope in branches:
+            for signal in branch_scope.get("role_signals") or []:
+                if isinstance(signal, Mapping):
+                    role_signals.append((str(branch_scope.get("display_name") or branch_scope.get("scope_id")), signal))
+    else:
+        role_signals = [
+            (str(selected_scope.get("display_name") or selected_scope_id), signal)
+            for signal in selected_scope.get("role_signals") or []
+            if isinstance(signal, Mapping)
+        ]
     report_date = str(dashboard.get("report_date") or "")
     priority = dashboard.get("top_priority") if isinstance(dashboard.get("top_priority"), Mapping) else {}
     query_context = {"date": report_date}
@@ -65,6 +78,17 @@ def render_vital_few_dashboard(
     .section-head p {{ margin: 0; color: var(--muted); }}
     .section-head a {{ color: var(--teal); font-weight: 800; text-decoration: none; }}
     .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }}
+    .scoreboard {{ margin: 20px 0; border-top: 6px solid var(--forest); }}
+    .scoreboard-head {{ display: flex; gap: 14px; align-items: end; justify-content: space-between; margin-bottom: 14px; }}
+    .scoreboard-head p {{ margin: 3px 0 0; color: var(--muted); }}
+    .scoreboard-grid {{ display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 10px; }}
+    .scoreboard-value {{ display: block; margin-top: 7px; font: 500 clamp(1.55rem, 4vw, 2.25rem)/1 Georgia, serif; }}
+    .completeness-note {{ margin: 12px 0 0; color: var(--amber); font-size: .82rem; }}
+    .signal-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 12px; }}
+    .signal {{ border-top: 5px solid var(--red); }}
+    .signal.healthy {{ border-top-color: var(--teal); }}
+    .signal.no_target_set, .signal.unavailable {{ border-top-color: #8a918e; }}
+    .signal .value {{ margin-bottom: 8px; }}
     .kpi {{ border-top: 5px solid var(--red); }}
     .kpi.healthy {{ border-top-color: var(--teal); }}
     .kpi.unavailable {{ border-top-color: #8a918e; }}
@@ -72,7 +96,7 @@ def render_vital_few_dashboard(
     .badge {{ border-radius: 999px; padding: 5px 9px; font-size: .7rem; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; }}
     .breach .badge, .badge.breach {{ color: var(--red); background: var(--red-bg); }}
     .badge.healthy {{ color: var(--teal); background: var(--mint); }}
-    .badge.unavailable {{ color: #59615e; background: #edf0ee; }}
+    .badge.unavailable, .badge.no_target_set {{ color: #59615e; background: #edf0ee; }}
     .value {{ margin: 18px 0 14px; font: 500 clamp(2.2rem, 6vw, 3.3rem)/1 Georgia, serif; }}
     .metric-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
     .metric {{ min-height: 76px; padding: 10px; border-radius: 12px; background: #f5f7f5; }}
@@ -86,7 +110,7 @@ def render_vital_few_dashboard(
     .branch-row {{ display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 12px; background: #f5f7f5; color: inherit; text-decoration: none; }}
     .gate {{ margin-top: 24px; background: #faf7ef; }}
     footer {{ margin-top: 24px; color: var(--muted); font-size: .84rem; text-align: center; }}
-    @media (max-width: 720px) {{ .toolbar {{ grid-template-columns: 1fr; }} .priority {{ grid-template-columns: 1fr; }} }}
+    @media (max-width: 720px) {{ .toolbar {{ grid-template-columns: 1fr; }} .priority {{ grid-template-columns: 1fr; }} .scoreboard-grid {{ grid-template-columns: 1fr 1fr; }} }}
   </style>
 </head>
 <body>
@@ -101,10 +125,13 @@ def render_vital_few_dashboard(
       <section class="panel"><label for="date">Reporting date</label><select id="date" name="date">{_date_options(available_dates, report_date)}</select></section>
       <section class="panel"><label for="apply">Refresh view</label><button id="apply" type="submit">Apply filters</button></section>
     </form>
+    {_scoreboard_panel(scoreboard, str(selected_scope.get('display_name') or 'All branches'))}
     <section class="panel priority">
       <div class="priority-icon">01</div>
       <div><div class="eyebrow" style="color:var(--amber)">Today’s single priority</div><h2>{escape(str(priority.get('scope_display_name') or 'All branches'))}</h2><div class="fine"><strong>Owner: {escape(str(priority.get('owner') or 'unassigned'))}</strong></div><p>{escape(str(priority.get('message') or 'No priority is available.'))}</p></div>
     </section>
+    <div class="section-head"><div><h2>Weekly Sales vs Target</h2><p>Supervisor-owned branch signal · management-configured targets</p></div></div>
+    <section class="signal-grid">{''.join(_sales_target_card(branch_name, signal) for branch_name, signal in role_signals)}</section>
     <div class="section-head">
       <div><h2>{escape(str(selected_scope.get('display_name') or 'All branches'))}</h2><p>{len(visible_kpis)} exception{'s' if len(visible_kpis) != 1 else ''} shown · data completeness {_completeness_text(selected_scope.get('data_completeness'))}</p></div>
       <a href="/ceo/vital-few?{urlencode(query_context if show_all else all_query)}">{'Show exceptions only' if show_all else 'Show all KPIs'}</a>
@@ -119,6 +146,66 @@ def render_vital_few_dashboard(
   </main>
 </body>
 </html>"""
+
+
+def _scoreboard_panel(scoreboard: Mapping[str, Any], scope_name: str) -> str:
+    daily = scoreboard.get("daily") if isinstance(scoreboard.get("daily"), Mapping) else {}
+    weekly = scoreboard.get("weekly") if isinstance(scoreboard.get("weekly"), Mapping) else {}
+    completeness = (
+        scoreboard.get("data_completeness")
+        if isinstance(scoreboard.get("data_completeness"), Mapping)
+        else {}
+    )
+    status = str(completeness.get("status") or "unavailable")
+    note = ""
+    if status != "complete":
+        note = f'<p class="completeness-note">Data completeness: {escape(str(completeness.get("note") or status))}</p>'
+    metrics = (
+        ("Daily Foot Traffic", _nested(daily, "foot_traffic", "value"), "CUSTOMERS"),
+        ("Daily Sales", _nested(daily, "sales", "value"), "PGK"),
+        ("Weekly Foot Traffic", _nested(weekly, "foot_traffic", "value"), "CUSTOMERS"),
+        ("Weekly Sales", _nested(weekly, "sales", "value"), "PGK"),
+    )
+    cards = "".join(
+        f'<div class="metric"><span class="meta-label">{escape(label)}</span><strong class="scoreboard-value">{_format_value(value, unit)}</strong></div>'
+        for label, value, unit in metrics
+    )
+    return (
+        '<section class="panel scoreboard">'
+        '<div class="scoreboard-head"><div><div class="eyebrow" style="color:var(--teal)">Shared team scoreboard</div>'
+        f'<h2>Branch Scoreboard · {escape(scope_name)}</h2><p>Daily results and trailing 7 days ending {escape(str(scoreboard.get("window_end") or ""))}.</p></div>'
+        '<span class="badge healthy">Informational</span></div>'
+        f'<div class="scoreboard-grid">{cards}</div>{note}</section>'
+    )
+
+
+def _sales_target_card(branch_name: str, signal: Mapping[str, Any]) -> str:
+    threshold = signal.get("threshold") if isinstance(signal.get("threshold"), Mapping) else {}
+    state = str(threshold.get("state") or "unavailable")
+    state_label = state.replace("_", " ").title()
+    if state == "no_target_set":
+        value = "No target set"
+        detail = "Set in config/sales_targets.yaml; this does not breach."
+    else:
+        value = _format_value(signal.get("percentage_of_target"), "PERCENT")
+        detail = _sales_gap_text(signal.get("gap"))
+    return f"""<article class="panel signal {escape(state)}">
+      <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(branch_name)}</div><h3>Weekly Sales vs Target</h3><span class="fine"><strong>Owner: {escape(str(signal.get('owner') or 'unassigned'))}</strong></span></div><span class="badge {escape(state)}">{escape(state_label)}</span></div>
+      <div class="value">{value}</div>
+      <p class="fine"><strong>{escape(detail)}</strong></p>
+      <p class="fine">Weekly sales {_format_value(signal.get('weekly_sales'), 'PGK')} · target {_format_value(signal.get('target'), 'PGK')}</p>
+    </article>"""
+
+
+def _sales_gap_text(value: Any) -> str:
+    if value is None:
+        return "Gap unavailable"
+    number = float(value)
+    if number < 0:
+        return f"K{abs(number):,.2f} below target"
+    if number > 0:
+        return f"K{number:,.2f} above target"
+    return "On target"
 
 
 def _kpi_card(kpi: Mapping[str, Any]) -> str:
@@ -193,7 +280,7 @@ def _format_value(value: Any, unit: str) -> str:
     number = float(value)
     if unit == "PERCENT":
         return f"{number * 100:.1f}%"
-    if unit in {"PGK_PER_HOUR", "PGK_PER_STAFF"}:
+    if unit in {"PGK", "PGK_PER_HOUR", "PGK_PER_STAFF", "PGK_PER_CUSTOMER"}:
         return f"K{number:,.2f}"
     if unit == "RATIO":
         return f"{number:.2f}×"
@@ -201,6 +288,8 @@ def _format_value(value: Any, unit: str) -> str:
         return f"{number:.2f}"
     if unit == "STAFF":
         return f"{number:,.0f} staff"
+    if unit == "CUSTOMERS":
+        return f"{number:,.0f}"
     return f"{number:,.2f}"
 
 

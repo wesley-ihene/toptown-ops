@@ -22,7 +22,10 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     assert payload["contract_version"] == "ceo-kpi.v1"
     assert payload["presentation_only"] is True
     assert payload["writes_back"] is False
-    assert len(by_id) == 7
+    assert len(by_id) == 8
+    assert by_id["average_basket"]["value"] == 8.75
+    assert by_id["average_basket"]["owner"] == "CEO"
+    assert by_id["average_basket"]["threshold"]["state"] == "breach"
     assert by_id["sales_per_labor_hour"]["value"] == 70.0
     assert by_id["sales_per_labor_hour"]["target"] == {
         "type": "trailing_8_week_median",
@@ -38,7 +41,7 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     assert by_id["stock_release_to_sales"]["threshold"]["state"] == "breach"
     assert by_id["staff_productivity"]["data_completeness"]["status"] == "complete"
     assert by_id["attendance_rate"]["source"]["records"]
-    assert waigani["exception_count"] == 6
+    assert waigani["exception_count"] == 7
     exceptions = {item["kpi_id"]: item for item in waigani["exceptions"]}
     assert exceptions["sales_per_labor_hour"]["owner"] == "Francis Ano"
     assert exceptions["sales_per_labor_hour"]["owner_role"] == "supervisor"
@@ -73,8 +76,12 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     )
     default_html = default_page.body.decode("utf-8")
     assert default_page.status_code == 200
+    assert default_html.index("Branch Scoreboard") < default_html.index("Today’s single priority")
+    assert "Shared team scoreboard" in default_html
+    assert "Weekly Sales vs Target" in default_html
+    assert "No target set" in default_html
     assert "Today’s single priority" in default_html
-    assert default_html.count('class="kpi ') == 6
+    assert default_html.count('class="kpi ') == 7
     assert "<h3>Conversion rate</h3>" not in default_html
     assert "Target / baseline" in default_html
     assert "Threshold" in default_html
@@ -91,7 +98,7 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     )
     full_html = full_page.body.decode("utf-8")
     assert full_page.status_code == 200
-    assert full_html.count('class="kpi ') == 7
+    assert full_html.count('class="kpi ') == 8
     assert "<h3>Conversion rate</h3>" in full_html
 
     rejected_write = dispatch_http_request(
@@ -268,6 +275,123 @@ def test_unexcused_absence_floor_is_config_driven(tmp_path: Path) -> None:
     assert absence["threshold"]["boundary"] == 3.0
     assert absence["threshold"]["trigger_count"] == 2
     assert absence["threshold"]["state"] == "healthy"
+
+
+def test_branch_scoreboard_sums_trailing_seven_days_and_flags_missing_day(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    (tmp_path / "analytics" / "branch_daily" / "waigani" / "2026-03-01.json").unlink()
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    scoreboard = waigani["scoreboard"]
+    enterprise_scoreboard = payload["enterprise"]["scoreboard"]
+
+    assert scoreboard["daily"]["foot_traffic"]["value"] == 100.0
+    assert scoreboard["daily"]["sales"]["value"] == 700.0
+    assert scoreboard["weekly"]["foot_traffic"]["value"] == 600.0
+    assert scoreboard["weekly"]["sales"]["value"] == 5700.0
+    assert scoreboard["weekly"]["sales"]["observed_days"] == 6
+    assert scoreboard["data_completeness"]["status"] == "partial"
+    assert scoreboard["triggers_exceptions"] is False
+    assert enterprise_scoreboard["weekly"]["foot_traffic"]["value"] == 600.0
+    assert enterprise_scoreboard["weekly"]["sales"]["value"] == 5700.0
+    assert enterprise_scoreboard["data_completeness"]["expected_units"] == 28
+    assert enterprise_scoreboard["data_completeness"]["status"] == "partial"
+
+
+def test_enterprise_scoreboard_sums_all_branches(tmp_path: Path) -> None:
+    selected = date(2026, 3, 4)
+    branch_sales = {
+        "waigani": 100.0,
+        "bena_road": 200.0,
+        "lae_5th_street": 300.0,
+        "lae_malaita": 400.0,
+    }
+    for branch, sales in branch_sales.items():
+        for offset in range(7):
+            report_date = (selected - timedelta(days=offset)).isoformat()
+            _write_json(
+                tmp_path / "analytics" / "branch_daily" / branch / f"{report_date}.json",
+                {
+                    "branch": branch,
+                    "report_date": report_date,
+                    "gross_sales": sales,
+                    "traffic": sales / 10,
+                    "served": sales / 20,
+                },
+            )
+
+    payload = build_phase1_dashboard("2026-03-04", root=tmp_path)
+    enterprise = payload["enterprise"]["scoreboard"]
+
+    assert enterprise["daily"]["foot_traffic"]["value"] == 100.0
+    assert enterprise["daily"]["sales"]["value"] == 1000.0
+    assert enterprise["weekly"]["foot_traffic"]["value"] == 700.0
+    assert enterprise["weekly"]["sales"]["value"] == 7000.0
+    assert enterprise["data_completeness"]["status"] == "complete"
+    assert enterprise["data_completeness"]["expected_units"] == 28
+    for branch_scope in payload["branches"]:
+        expected_daily_sales = branch_sales[branch_scope["scope_id"]]
+        assert branch_scope["scoreboard"]["daily"]["sales"]["value"] == expected_daily_sales
+        assert branch_scope["scoreboard"]["weekly"]["sales"]["value"] == expected_daily_sales * 7
+
+
+def test_average_basket_is_unavailable_when_customers_served_is_zero(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    current_path = tmp_path / "analytics" / "branch_daily" / "waigani" / "2026-03-04.json"
+    current = json.loads(current_path.read_text(encoding="utf-8"))
+    current["served"] = 0
+    _write_json(current_path, current)
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    basket = next(kpi for kpi in waigani["kpis"] if kpi["id"] == "average_basket")
+
+    assert basket["value"] is None
+    assert basket["threshold"]["state"] == "unavailable"
+    assert basket["data_completeness"]["status"] == "unavailable"
+    assert "customers_served:zero_denominator" in basket["data_completeness"]["issues"]
+
+
+@pytest.mark.parametrize(
+    ("target", "expected_state", "expected_percentage", "expected_gap"),
+    [
+        (7000, "breach", 0.9571, -300.0),
+        (6000, "healthy", 1.1167, 700.0),
+        (None, "no_target_set", None, None),
+    ],
+    ids=["below_target", "above_target", "no_target"],
+)
+def test_weekly_sales_vs_target_is_config_driven_and_supervisor_owned(
+    tmp_path: Path,
+    target: int | None,
+    expected_state: str,
+    expected_percentage: float | None,
+    expected_gap: float | None,
+) -> None:
+    _seed_history(tmp_path)
+    target_value = "null" if target is None else str(target)
+    sales_targets = tmp_path / "config" / "sales_targets.yaml"
+    sales_targets.write_text(
+        "weekly_sales_targets:\n"
+        f"  waigani: {target_value}\n"
+        "  bena_road: null\n"
+        "  lae_5th_street: null\n"
+        "  lae_malaita: null\n",
+        encoding="utf-8",
+    )
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    signal = waigani["role_signals"][0]
+
+    assert signal["id"] == "weekly_sales_vs_target"
+    assert signal["owner"] == "Francis Ano"
+    assert signal["weekly_sales"] == 6700.0
+    assert signal["percentage_of_target"] == expected_percentage
+    assert signal["gap"] == expected_gap
+    assert signal["threshold"]["state"] == expected_state
+    assert all(exception["kpi_id"] != signal["id"] for exception in waigani["exceptions"])
 
 
 def test_existing_deprecated_ceo_routes_remain_hidden(tmp_path: Path) -> None:

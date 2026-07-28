@@ -1,0 +1,5 @@
+weekly_sales_targets:
+  waigani: null          # K per week — management sets; null = no target
+  bena_road: null
+  lae_5th_street: null
+  lae_malaita: null

@@ -26,6 +26,18 @@ HISTORY_DAYS = 63
 
 _KPI_SPECS: tuple[dict[str, Any], ...] = (
     {
+        "id": "average_basket",
+        "domain": "operational_efficiency",
+        "label": "Average Basket",
+        "formula": "gross sales ÷ customers served",
+        "unit": "PGK_PER_CUSTOMER",
+        "cadence": "daily",
+        "threshold_kind": "below_baseline_15",
+        "owner_role": "ceo",
+        "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
+        "source": "TAOP sales analytics",
+    },
+    {
         "id": "sales_per_labor_hour",
         "domain": "operational_efficiency",
         "label": "Sales per labour hour",
@@ -131,6 +143,7 @@ def build_phase1_dashboard(
     base_root = Path(root) if root is not None else REPO_ROOT
     unexcused_absence_floor = _load_unexcused_absence_floor(base_root)
     branch_owners = _load_branch_owners(base_root)
+    weekly_sales_targets = _load_weekly_sales_targets(base_root)
     dates = [selected_date - timedelta(days=offset) for offset in range(HISTORY_DAYS - 1, -1, -1)]
     branch_series = {
         branch_slug: {
@@ -156,6 +169,7 @@ def build_phase1_dashboard(
             series=branch_series[branch_slug],
             unexcused_absence_floor=unexcused_absence_floor,
             branch_owners=branch_owners,
+            weekly_sales_target=weekly_sales_targets.get(branch_slug),
         )
         for branch_slug in branches
     ]
@@ -167,14 +181,19 @@ def build_phase1_dashboard(
         series=enterprise_series,
         unexcused_absence_floor=unexcused_absence_floor,
         branch_owners=branch_owners,
+        weekly_sales_target=None,
     )
     priority_pool = (
         next((scope["exceptions"] for scope in branch_scopes if scope["scope_id"] == selected_branch), [])
         if selected_branch
         else [exception for scope in branch_scopes for exception in scope["exceptions"]]
     )
+    # Preserve the established single-priority path while the additive KPI remains advisory.
+    priority_pool = [item for item in priority_pool if item["kpi_id"] != "average_basket"]
     if not priority_pool:
-        priority_pool = enterprise_scope["exceptions"]
+        priority_pool = [
+            item for item in enterprise_scope["exceptions"] if item["kpi_id"] != "average_basket"
+        ]
     top_priority = _top_priority(
         priority_pool=priority_pool,
         scopes=branch_scopes if selected_branch is None else [scope for scope in branch_scopes if scope["scope_id"] == selected_branch],
@@ -222,6 +241,7 @@ def _build_scope(
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
     unexcused_absence_floor: int,
     branch_owners: Mapping[str, Mapping[str, str]],
+    weekly_sales_target: float | None,
 ) -> dict[str, Any]:
     kpis = [
         _build_kpi(
@@ -239,6 +259,21 @@ def _build_scope(
             scope_id=scope_id,
             owner_role=kpi["owner_role"],
             branch_owners=branch_owners,
+        )
+    scoreboard = _build_scoreboard(report_date=report_date, series=series)
+    role_signals = []
+    if scope == "branch":
+        role_signals.append(
+            _build_weekly_sales_target_signal(
+                scoreboard=scoreboard,
+                target=weekly_sales_target,
+                owner=_owner_for_kpi(
+                    scope=scope,
+                    scope_id=scope_id,
+                    owner_role="supervisor",
+                    branch_owners=branch_owners,
+                ),
+            )
         )
     exceptions = [
         {
@@ -264,10 +299,160 @@ def _build_scope(
         "scope": scope,
         "scope_id": scope_id,
         "display_name": display_name,
+        "scoreboard": scoreboard,
         "kpis": kpis,
+        "role_signals": role_signals,
         "exceptions": exceptions,
         "exception_count": len(exceptions),
         "data_completeness": _scope_completeness(kpis),
+    }
+
+
+def _build_scoreboard(
+    *,
+    report_date: date,
+    series: Mapping[date, Mapping[str, Mapping[str, Any]]],
+) -> dict[str, Any]:
+    daily_traffic = dict(series.get(report_date, {}).get("_scoreboard_traffic") or _empty_observation())
+    daily_sales = dict(series.get(report_date, {}).get("_scoreboard_sales") or _empty_observation())
+    weekly_traffic = _scoreboard_window(series, "_scoreboard_traffic", report_date, 7)
+    weekly_sales = _scoreboard_window(series, "_scoreboard_sales", report_date, 7)
+    weekly_metrics = (weekly_traffic, weekly_sales)
+    complete = all(metric["coverage_complete"] for metric in weekly_metrics)
+    available = any(metric["value"] is not None for metric in weekly_metrics)
+    status = "complete" if complete else ("partial" if available else "unavailable")
+    if status == "complete":
+        note = "Complete trailing 7-day coverage."
+    else:
+        note = (
+            "Partial data: "
+            f"foot traffic {weekly_traffic['reporting_units']}/{weekly_traffic['expected_units']} and "
+            f"sales {weekly_sales['reporting_units']}/{weekly_sales['expected_units']} reporting units."
+        )
+    return {
+        "label": "Branch Scoreboard",
+        "description": "Shared team scoreboard",
+        "report_date": report_date.isoformat(),
+        "window_start": (report_date - timedelta(days=6)).isoformat(),
+        "window_end": report_date.isoformat(),
+        "daily": {
+            "foot_traffic": _scoreboard_metric(daily_traffic, unit="CUSTOMERS"),
+            "sales": _scoreboard_metric(daily_sales, unit="PGK"),
+        },
+        "weekly": {
+            "foot_traffic": _scoreboard_metric(weekly_traffic, unit="CUSTOMERS"),
+            "sales": _scoreboard_metric(weekly_sales, unit="PGK"),
+        },
+        "data_completeness": {
+            "status": status,
+            "note": note,
+            "traffic_reporting_units": weekly_traffic["reporting_units"],
+            "sales_reporting_units": weekly_sales["reporting_units"],
+            "expected_units": max(weekly_traffic["expected_units"], weekly_sales["expected_units"]),
+        },
+        "informational_only": True,
+        "triggers_exceptions": False,
+    }
+
+
+def _scoreboard_window(
+    series: Mapping[date, Mapping[str, Mapping[str, Any]]],
+    metric_id: str,
+    end_date: date,
+    days: int,
+) -> dict[str, Any]:
+    observations = [
+        dict(series.get(end_date - timedelta(days=offset), {}).get(metric_id) or _empty_observation())
+        for offset in range(days)
+    ]
+    usable = [observation for observation in observations if observation.get("value") is not None]
+    expected_units = 0
+    reporting_units = 0
+    for observation in observations:
+        sources = observation.get("sources_present") or {}
+        expected_units += int(sources.get("branches_expected") or 1)
+        reporting_units += int(
+            sources.get("branches_reporting")
+            if sources.get("branches_reporting") is not None
+            else observation.get("value") is not None
+        )
+    return {
+        "value": sum(float(observation["value"]) for observation in usable) if usable else None,
+        "source_records": [path for observation in usable for path in observation.get("source_records") or []],
+        "missing_inputs": [item for observation in observations for item in observation.get("missing_inputs") or []],
+        "quality_warnings": [item for observation in usable for item in observation.get("quality_warnings") or []],
+        "sources_present": {
+            "days_reporting": len(usable),
+            "days_expected": days,
+            "reporting_units": reporting_units,
+            "expected_units": expected_units,
+        },
+        "observed_days": len(usable),
+        "reporting_units": reporting_units,
+        "expected_units": expected_units,
+        "coverage_complete": reporting_units == expected_units and all(
+            observation.get("coverage_complete", True) for observation in observations
+        ),
+    }
+
+
+def _scoreboard_metric(observation: Mapping[str, Any], *, unit: str) -> dict[str, Any]:
+    return {
+        "value": _round(_to_number(observation.get("value"))),
+        "unit": unit,
+        "observed_days": observation.get("observed_days", 0),
+        "coverage_complete": bool(observation.get("coverage_complete", True)),
+        "sources_present": dict(observation.get("sources_present") or {}),
+        "source_records": sorted(set(observation.get("source_records") or [])),
+    }
+
+
+def _build_weekly_sales_target_signal(
+    *,
+    scoreboard: Mapping[str, Any],
+    target: float | None,
+    owner: str,
+) -> dict[str, Any]:
+    sales_metric = (scoreboard.get("weekly") or {}).get("sales") or {}
+    weekly_sales = _to_number(sales_metric.get("value"))
+    percentage = None if target is None or weekly_sales is None else weekly_sales / target
+    gap = None if target is None or weekly_sales is None else weekly_sales - target
+    if target is None:
+        state = "no_target_set"
+    elif weekly_sales is None:
+        state = "unavailable"
+    else:
+        state = "breach" if weekly_sales < target else "healthy"
+    return {
+        "id": "weekly_sales_vs_target",
+        "domain": "branch_health",
+        "label": "Weekly Sales vs Target",
+        "formula": "trailing 7-day sales ÷ management weekly target",
+        "owner_role": "supervisor",
+        "owner": owner,
+        "weekly_sales": _round(weekly_sales),
+        "target": _round(target),
+        "percentage_of_target": _round(percentage),
+        "gap": _round(gap),
+        "unit": "PGK",
+        "threshold": {
+            "state": state,
+            "rule": "Breach when trailing 7-day sales are below the configured weekly target.",
+            "boundary": _round(target),
+            "deviation_pct": _round(None if percentage is None else max(0.0, (1 - percentage) * 100)),
+        },
+        "data_completeness": {
+            "status": (
+                "unavailable"
+                if weekly_sales is None
+                else ("complete" if sales_metric.get("coverage_complete") else "partial")
+            ),
+            "observed_days": sales_metric.get("observed_days", 0),
+            "sources_present": dict(sales_metric.get("sources_present") or {}),
+        },
+        "source": "config/sales_targets.yaml",
+        "management_input": True,
+        "advisory_only": True,
     }
 
 
@@ -388,6 +573,28 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
     staff_present = daily is not None and active_staff is not None
 
     return {
+        "_scoreboard_traffic": _scoreboard_observation(
+            traffic,
+            source_records=analytics_sources,
+            missing_inputs=_missing(("door_count", traffic)),
+            quality_warnings=analytics_quality,
+            sources_present={"sales": sales_present},
+        ),
+        "_scoreboard_sales": _scoreboard_observation(
+            sales,
+            source_records=analytics_sources,
+            missing_inputs=_missing(("sales", sales)),
+            quality_warnings=analytics_quality,
+            sources_present={"sales": sales_present},
+        ),
+        "average_basket": _observation(
+            sales,
+            served,
+            source_records=analytics_sources,
+            missing_inputs=_missing(("gross_sales", sales), ("customers_served", served)),
+            quality_warnings=analytics_quality,
+            sources_present={"sales": sales_present},
+        ),
         "sales_per_labor_hour": _observation(
             sales,
             labor_hours,
@@ -455,6 +662,21 @@ def _aggregate_enterprise_day(
     expected_branches: int,
 ) -> dict[str, dict[str, Any]]:
     aggregated: dict[str, dict[str, Any]] = {}
+    for scoreboard_id in ("_scoreboard_traffic", "_scoreboard_sales"):
+        observations = [(branch, day[scoreboard_id]) for branch, day in branch_days.items()]
+        usable = [(branch, obs) for branch, obs in observations if obs.get("value") is not None]
+        missing_branches = [branch for branch, obs in observations if obs.get("value") is None]
+        aggregated[scoreboard_id] = _scoreboard_observation(
+            sum(float(obs["value"]) for _, obs in usable) if usable else None,
+            source_records=[path for _, obs in usable for path in obs.get("source_records") or []],
+            missing_inputs=[f"{branch}:missing" for branch in missing_branches],
+            quality_warnings=[warning for _, obs in usable for warning in obs.get("quality_warnings") or []],
+            sources_present={
+                "branches_reporting": len(usable),
+                "branches_expected": expected_branches,
+            },
+            coverage_complete=len(usable) == expected_branches,
+        )
     for spec in _KPI_SPECS:
         kpi_id = str(spec["id"])
         observations = [(branch, day[kpi_id]) for branch, day in branch_days.items()]
@@ -517,6 +739,26 @@ def _window_observation(
         observed_days=len(usable),
         coverage_complete=len(usable) == days,
     )
+
+
+def _scoreboard_observation(
+    value: float | None,
+    *,
+    source_records: list[str],
+    missing_inputs: list[str],
+    quality_warnings: list[str],
+    sources_present: Mapping[str, Any],
+    coverage_complete: bool = True,
+) -> dict[str, Any]:
+    return {
+        "value": value,
+        "source_records": source_records,
+        "missing_inputs": missing_inputs,
+        "quality_warnings": sorted(set(quality_warnings)),
+        "sources_present": dict(sources_present),
+        "observed_days": 1 if value is not None else 0,
+        "coverage_complete": coverage_complete,
+    }
 
 
 def _observation(
@@ -748,6 +990,7 @@ def _top_priority(
         (scope, kpi)
         for scope in scopes
         for kpi in scope["kpis"]
+        if kpi["id"] != "average_basket"
         if kpi["data_completeness"]["status"] == "unavailable"
     ]
     if incomplete:
@@ -794,6 +1037,7 @@ def _missing_report_name(kpi: Mapping[str, Any]) -> str | None:
         return None
     kpi_id = str(kpi.get("id") or "")
     expected_sources = {
+        "average_basket": (("sales", "sales"),),
         "sales_per_labor_hour": (("sales", "sales"),),
         "conversion_rate": (("sales", "sales"),),
         "sales_per_active_staff": (("sales", "sales"), ("staff_performance", "staff-performance")),
@@ -964,6 +1208,34 @@ def _load_branch_owners(root: Path) -> dict[str, dict[str, str]]:
     return owners
 
 
+def _load_weekly_sales_targets(root: Path) -> dict[str, float | None]:
+    path = root / "config" / "sales_targets.yaml"
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"could not read weekly sales targets from {path}") from error
+    if not isinstance(payload, Mapping):
+        raise ValueError("config/sales_targets.yaml must contain a mapping")
+    configured = payload.get("weekly_sales_targets") or {}
+    if not isinstance(configured, Mapping):
+        raise ValueError("config/sales_targets.yaml weekly_sales_targets must contain a mapping")
+    targets: dict[str, float | None] = {}
+    for branch, value in configured.items():
+        branch_slug = canonical_branch_slug_or_none(str(branch))
+        if branch_slug is None:
+            raise ValueError(f"unknown branch in weekly sales targets: {branch}")
+        if value is None:
+            targets[branch_slug] = None
+            continue
+        target = _to_number(value)
+        if target is None or target <= 0:
+            raise ValueError(f"weekly sales target for {branch} must be a positive number or null")
+        targets[branch_slug] = target
+    return targets
+
+
 def _owner_for_kpi(
     *,
     scope: str,
@@ -971,7 +1243,7 @@ def _owner_for_kpi(
     owner_role: str,
     branch_owners: Mapping[str, Mapping[str, str]],
 ) -> str:
-    if scope != "branch":
+    if scope != "branch" or owner_role == "ceo":
         return "CEO"
     roles = branch_owners.get(scope_id)
     if not isinstance(roles, Mapping):
@@ -1042,7 +1314,14 @@ def _empty_observation() -> dict[str, Any]:
 def _missing(*items: tuple[str, float | None]) -> list[str]:
     missing = [name for name, value in items if value is None]
     for name, value in items:
-        if value == 0 and name in {"labour_hours", "door_count", "active_staff", "sales", "rostered_active"}:
+        if value == 0 and name in {
+            "labour_hours",
+            "door_count",
+            "active_staff",
+            "sales",
+            "rostered_active",
+            "customers_served",
+        }:
             missing.append(f"{name}:zero_denominator")
     return missing
 
