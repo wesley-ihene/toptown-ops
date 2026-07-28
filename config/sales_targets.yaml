@@ -1,5 +1,5 @@
 weekly_sales_targets:
-  waigani: null          # K per week — management sets; null = no target
-  bena_road: null
-  lae_5th_street: null
-  lae_malaita: null
+  waigani: 64762
+  bena_road: 38124
+  lae_5th_street: 27692
+  lae_malaita: 40511
