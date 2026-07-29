@@ -37,15 +37,19 @@
     const roleSelect = row.querySelector('[name="staff_role"]');
     const sectionSelect = row.querySelector('[name="section"]');
     if (!roleSelect || !sectionSelect) return;
-    sectionSelect.required = roleSelect.value !== "none";
-    if (onlyIfBlank && sectionSelect.value) return;
     const section = roleSelect.selectedOptions[0]?.dataset.defaultSection;
-    if (!section) {
-      if (!onlyIfBlank) sectionSelect.value = "";
-      return;
-    }
-    if (Array.from(sectionSelect.options).some(option => option.value === section)) {
+    Array.from(sectionSelect.options).forEach(option => {
+      if (!option.value) {
+        option.disabled = Boolean(section);
+        return;
+      }
+      option.disabled = section ? option.value !== section : option.dataset.sectionType !== "product";
+      option.hidden = option.disabled;
+    });
+    if (section) {
       sectionSelect.value = section;
+    } else if (!onlyIfBlank || sectionSelect.selectedOptions[0]?.disabled) {
+      sectionSelect.value = "";
     }
   };
   form.addEventListener("change", event => {
@@ -77,10 +81,6 @@
       setText('[data-derived="conversion"]', door ? `${(served / door * 100).toFixed(2)}%` : "—");
       setText('[data-derived="per-customer"]', served ? money(sales / served) : "—");
       setText('[data-derived="per-hour"]', hours ? money(sales / hours) : "—");
-    } else if (form.dataset.formType === "staff-performance") {
-      let moved = 0, assisting = 0;
-      document.querySelectorAll(".staff-row").forEach(row => { moved += number(row.querySelector(".items-moved").value); assisting += number(row.querySelector(".assisting").value); });
-      setText('[data-total="moved"]', String(moved)); setText('[data-total="assisting"]', String(assisting));
     } else if (form.dataset.formType === "attendance") {
       const counts = {present:0,late:0,absent_with_notice:0,absent_without_notice:0,on_suspension:0,sick:0,leave:0,off:0};
       document.querySelectorAll('[name="attendance_status"]').forEach(select => { if (counts[select.value] !== undefined) counts[select.value]++; });

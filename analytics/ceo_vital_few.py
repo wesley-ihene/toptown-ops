@@ -62,18 +62,6 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "source": "TAOP sales analytics",
     },
     {
-        "id": "sales_per_active_staff",
-        "domain": "operational_efficiency",
-        "label": "Sales per active staff",
-        "formula": "total sales ÷ active staff",
-        "unit": "PGK_PER_STAFF",
-        "cadence": "daily",
-        "threshold_kind": "below_baseline_15",
-        "owner_role": "supervisor",
-        "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
-        "source": "TAOP sales and staff-performance analytics",
-    },
-    {
         "id": "stock_release_to_sales",
         "domain": "operational_efficiency",
         "label": "Stock release to sales",
@@ -108,18 +96,6 @@ _KPI_SPECS: tuple[dict[str, Any], ...] = (
         "owner_role": "supervisor",
         "threshold_rule": "Flag when the unexcused absence count reaches the configured floor.",
         "source": "TAOP attendance records",
-    },
-    {
-        "id": "staff_productivity",
-        "domain": "people_insights",
-        "label": "Staff productivity",
-        "formula": "(items moved + assists) ÷ active staff",
-        "unit": "ACTIVITIES_PER_STAFF",
-        "cadence": "daily",
-        "threshold_kind": "below_baseline_15",
-        "owner_role": "supervisor",
-        "threshold_rule": "Flag when more than 15% below the trailing 8-week median.",
-        "source": "TAOP staff-performance analytics",
     },
 )
 
@@ -569,9 +545,6 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
     labor_hours = _number(daily, "labor_hours")
     traffic = _number(daily, "traffic")
     served = _number(daily, "served")
-    active_staff = _number(daily, "active_staff_count")
-    items = _number(daily, "total_items_moved")
-    assists = _number(daily, "total_assisting_count")
     released_value = _nested_number(pricing, "metrics", "total_amount")
     attendance_parts = _attendance_parts(attendance)
 
@@ -582,7 +555,6 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
     attendance_quality = _quality_warnings(attendance) + attendance_parts["warnings"]
     pricing_quality = _quality_warnings(pricing)
     sales_present = daily is not None and sales is not None
-    staff_present = daily is not None and active_staff is not None
 
     return {
         "_scoreboard_traffic": _scoreboard_observation(
@@ -623,14 +595,6 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
             quality_warnings=analytics_quality,
             sources_present={"sales": sales_present},
         ),
-        "sales_per_active_staff": _observation(
-            sales,
-            active_staff,
-            source_records=analytics_sources,
-            missing_inputs=_missing(("sales", sales), ("active_staff", active_staff)),
-            quality_warnings=analytics_quality,
-            sources_present={"sales": sales_present, "staff_performance": staff_present},
-        ),
         "stock_release_to_sales": _observation(
             released_value,
             sales,
@@ -656,14 +620,6 @@ def _load_branch_day(root: Path, branch: str, report_date: date) -> dict[str, di
             missing_inputs=_missing(("absent_sick_leave", attendance_parts["absence_leave"]), ("rostered_active", attendance_parts["rostered"])),
             quality_warnings=attendance_quality,
             sources_present={"attendance": attendance is not None},
-        ),
-        "staff_productivity": _observation(
-            None if items is None or assists is None else items + assists,
-            active_staff,
-            source_records=analytics_sources,
-            missing_inputs=_missing(("items_moved", items), ("assists", assists), ("active_staff", active_staff)),
-            quality_warnings=analytics_quality,
-            sources_present={"staff_performance": staff_present},
         ),
     }
 
@@ -1052,11 +1008,9 @@ def _missing_report_name(kpi: Mapping[str, Any]) -> str | None:
         "average_basket": (("sales", "sales"),),
         "sales_per_labor_hour": (("sales", "sales"),),
         "conversion_rate": (("sales", "sales"),),
-        "sales_per_active_staff": (("sales", "sales"), ("staff_performance", "staff-performance")),
         "stock_release_to_sales": (("bale_release", "bale-release"), ("sales", "sales")),
         "attendance_rate": (("attendance", "attendance"),),
         "absence_leave_load": (("attendance", "attendance"),),
-        "staff_productivity": (("staff_performance", "staff-performance"),),
     }
     for source_key, report_name in expected_sources.get(kpi_id, ()):
         if not sources.get(source_key):

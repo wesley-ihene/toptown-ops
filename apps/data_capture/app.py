@@ -19,8 +19,8 @@ from .db import CaptureStore
 from .domain import (
     ATTENDANCE_STATUS_CHOICES,
     ATTENDANCE_STATUS_LABELS,
+    STAFF_PERFORMANCE_ENTRY_ROLES,
     STAFF_PERFORMANCE_ROLE_SECTIONS,
-    STAFF_ROLES,
     SubmissionError,
     validate_attendance,
     validate_bales,
@@ -128,14 +128,16 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.cli.command("add-service-sections")
     def add_service_sections() -> None:
-        """Idempotently add Staff Performance service sections to every branch."""
+        """Idempotently standardize Staff Performance sections for every branch."""
 
         try:
             summary = add_staff_performance_service_sections(Path(app.config["REPO_ROOT"]))
         except (FileNotFoundError, ValueError) as exc:
             raise click.ClickException(str(exc)) from exc
         click.echo(
-            "Added " + ", ".join(f"{branch}: {count}" for branch, count in summary.items()) + "."
+            "Standardized "
+            + ", ".join(f"{branch}: {'changed' if count else 'unchanged'}" for branch, count in summary.items())
+            + "."
         )
 
     @app.before_request
@@ -271,7 +273,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             "section_choices": section_choices,
             "products": products,
             "supervisors": supervisors,
-            "staff_roles": sorted(STAFF_ROLES),
+            "staff_roles": sorted(STAFF_PERFORMANCE_ENTRY_ROLES),
             "staff_role_sections": STAFF_PERFORMANCE_ROLE_SECTIONS,
             "attendance_status_choices": ATTENDANCE_STATUS_CHOICES,
             "today": date.today().isoformat(),
@@ -516,9 +518,6 @@ def _request_data(form_type: str) -> dict[str, Any]:
     elif form_type == "staff-performance":
         data["staff"] = _parallel_rows({
             "staff_name": "staff_name", "section": "section", "role": "staff_role",
-            "items_moved": "items_moved", "assisting": "assisting",
-            "arrangement_score": "arrangement_score", "display_score": "display_score",
-            "performance_score": "performance_score",
         })
     elif form_type == "attendance":
         names = request.form.getlist("attendance_name")

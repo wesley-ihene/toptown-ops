@@ -13,18 +13,23 @@ WEIGHT_QUANTUM = Decimal("0.001")
 SUPERVISOR_ROLES = frozenset({"supervisor", "acting_supervisor"})
 STAFF_ROLES = frozenset(
     {
+        "assistant supervisor",
         "cashier",
         "door guard (main)",
         "door guard (small)",
         "pricing room",
         "pricing clerk",
         "sales person",
+        "shop attendant",
         "till monitor",
         "supervisor",
         "none",
     }
 )
+STAFF_PERFORMANCE_ENTRY_ROLES = STAFF_ROLES - {"none"}
+STAFF_PERFORMANCE_PRODUCT_ROLES = frozenset({"sales person", "shop attendant"})
 STAFF_PERFORMANCE_ROLE_SECTIONS = {
+    "assistant supervisor": "supervision",
     "cashier": "till",
     "till monitor": "till",
     "supervisor": "supervision",
@@ -212,92 +217,48 @@ def validate_staff_performance(
     attendance: dict[str, str] | None = None,
     today: date | None = None,
 ) -> ValidatedReport:
-    """Validate staff activity against roster, sections, and attendance."""
+    """Validate the lean staff role/section record against master data."""
 
     report_date, warnings = validate_report_date(data.get("report_date"), today=today)
     errors: list[str] = []
     roster_by_key = _identity_map(roster)
     section_by_key = _identity_map(sections)
-    attendance = {key.casefold(): value for key, value in (attendance or {}).items()}
     raw_rows = _rows(data.get("staff"))
     if not raw_rows:
         errors.append("At least one staff row is required.")
     seen: set[str] = set()
     lines: list[dict[str, Any]] = []
-    moved_total = 0
-    assisting_total = 0
-    scored_staff_count = 0
-    score_totals = {"arrangement": 0, "display": 0, "performance": 0}
-    score_counts = {"arrangement": 0, "display": 0, "performance": 0}
     for index, raw in enumerate(raw_rows, 1):
         staff_name = _known_name(raw.get("staff_name"), roster_by_key, f"Staff row {index} name", errors)
         role = _text(raw.get("role")).casefold()
         if role not in STAFF_ROLES:
             errors.append(f"Staff row {index} has an invalid role.")
         section_label = f"Staff row {index} section"
-        if role == "none":
-            section = _optional_known_name(raw.get("section"), section_by_key, section_label, errors)
-        else:
-            section = _known_name(raw.get("section"), section_by_key, section_label, errors)
-        if role == "sales person" and section.casefold() in STAFF_PERFORMANCE_SERVICE_SECTIONS:
-            errors.append(f"{section_label} must be a product section for a sales person.")
+        section = _known_name(raw.get("section"), section_by_key, section_label, errors)
+        if role in STAFF_PERFORMANCE_PRODUCT_ROLES and section.casefold() in STAFF_PERFORMANCE_SERVICE_SECTIONS:
+            errors.append(f"{section_label} must be a product section for a {role}.")
+        expected_section = STAFF_PERFORMANCE_ROLE_SECTIONS.get(role)
+        if expected_section and section.casefold() != expected_section:
+            errors.append(f"{section_label} must be {expected_section} for role {role}.")
         identity = staff_name.casefold()
         if identity and identity in seen:
             errors.append(f"Duplicate staff row: {staff_name}.")
         seen.add(identity)
-        moved = _integer(raw.get("items_moved"), f"{staff_name or f'Staff row {index}'} Total Items Moved", errors)
-        assisting = _integer(raw.get("assisting"), f"{staff_name or f'Staff row {index}'} Assisting", errors)
-        scores = {
-            name: _optional_score(
-                raw.get(f"{name}_score"),
-                f"{staff_name or f'Staff row {index}'} {name.title()} score",
-                errors,
-            )
-            for name in ("arrangement", "display", "performance")
-        }
-        status = attendance.get(identity)
-        if status in ABSENT_ACTIVITY_STATUSES and (moved or assisting):
-            errors.append(f"{staff_name} is marked {status} in attendance and cannot have non-zero activity.")
-        if status in ABSENT_ACTIVITY_STATUSES and any(score for score in scores.values()):
-            errors.append(f"{staff_name} is marked {status} in attendance and cannot have non-zero appraisal scores.")
         lines.append(
             {
                 "record_number": index,
                 "staff_name": staff_name,
                 "section": section,
                 "role": role,
-                "items_moved": moved,
-                "assisting_count": assisting,
-                "arrangement_score": scores["arrangement"],
-                "display_score": scores["display"],
-                "performance_score": scores["performance"],
-                "attendance_status": status,
             }
         )
-        moved_total += moved
-        assisting_total += assisting
-        if status not in ABSENT_ACTIVITY_STATUSES:
-            if any(score is not None for score in scores.values()):
-                scored_staff_count += 1
-            for name, score in scores.items():
-                if score is not None:
-                    score_totals[name] += score
-                    score_counts[name] += 1
     if errors:
         raise SubmissionError(errors, warnings=warnings)
     return ValidatedReport(
         report_type="hr_performance",
         report_date=report_date,
         lines=tuple(lines),
-        metrics={
-            "total_items_moved": moved_total,
-            "total_assisting": assisting_total,
-            "staff_count": len(lines),
-            "avg_arrangement": _score_average(score_totals["arrangement"], score_counts["arrangement"]),
-            "avg_display": _score_average(score_totals["display"], score_counts["display"]),
-            "avg_performance": _score_average(score_totals["performance"], score_counts["performance"]),
-            "scored_staff_count": scored_staff_count,
-        },
+        metrics={"staff_count": len(lines)},
         details={},
         warnings=tuple(warnings),
     )

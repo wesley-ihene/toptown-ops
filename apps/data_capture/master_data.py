@@ -15,33 +15,31 @@ from packages.common.paths import REPO_ROOT
 
 
 SERVICE_SECTION_BRANCHES = ("waigani", "bena_road", "lae_malaita", "lae_5th_street")
-STAFF_PERFORMANCE_SERVICE_SECTIONS = (
+STAFF_PERFORMANCE_SECTIONS = (
+    {"canonical": "mens", "label": "Men's", "section_type": "product"},
+    {"canonical": "ladies", "label": "Ladies'", "section_type": "product"},
+    {"canonical": "kids", "label": "Kids'", "section_type": "product"},
+    {"canonical": "shoes", "label": "Shoe", "section_type": "product"},
+    {"canonical": "beddings", "label": "Beddings", "section_type": "product"},
     {
         "canonical": "door",
-        "label": "Doorman / Door Woman",
+        "label": "Door",
         "section_type": "service",
-        "description": "Watches over the entrance. Covers both Main Door and Small Door posts.",
     },
     {
         "canonical": "pricing_room",
         "label": "Pricing Room",
         "section_type": "service",
-        "description": (
-            "Assists the pricing clerk: breaking open bales, sorting, grading, "
-            "hanging and clipping clothes."
-        ),
     },
     {
         "canonical": "till",
-        "label": "Till / Cashier",
+        "label": "Till/Cashier",
         "section_type": "service",
-        "description": "Cash points for cashiers and till monitors.",
     },
     {
         "canonical": "supervision",
-        "label": "Supervision / Floor",
+        "label": "Supervision",
         "section_type": "service",
-        "description": "Whole-shop oversight and floor supervision.",
     },
 )
 
@@ -133,7 +131,13 @@ class MasterData:
         return {branch: _unique(names) for branch, names in result.items()}
 
     def sections(self, branch: str) -> list[str]:
-        return [choice["canonical"] for choice in self.section_choices(branch)]
+        payload = self._yaml(self.root / "config" / "sections" / f"{branch}.yaml")
+        section_root = payload.get("sections", {}) if isinstance(payload, dict) else {}
+        legacy = section_root.get("hr_performance_legacy", []) if isinstance(section_root, dict) else []
+        return _unique(
+            [choice["canonical"] for choice in self.section_choices(branch)]
+            + [_section_canonical(row) for row in legacy]
+        )
 
     def section_choices(self, branch: str) -> list[dict[str, str]]:
         """Return canonical values and display labels without weakening validation."""
@@ -157,7 +161,20 @@ class MasterData:
             key = canonical.casefold()
             if canonical and key not in seen:
                 seen.add(key)
-                choices.append({"canonical": canonical, "label": label or canonical})
+                section_type = str(
+                    row.get("section_type") if isinstance(row, dict) else ""
+                ).strip()
+                choices.append(
+                    {
+                        "canonical": canonical,
+                        "label": label or canonical,
+                        "section_type": section_type or (
+                            "service"
+                            if canonical in {"door", "pricing_room", "till", "supervision"}
+                            else "product"
+                        ),
+                    }
+                )
         return choices
 
     def products(self) -> list[str]:
@@ -202,11 +219,19 @@ def _unique(values: Any) -> list[str]:
     return result
 
 
+def _section_canonical(row: Any) -> str:
+    if isinstance(row, str):
+        return row.strip()
+    if isinstance(row, dict):
+        return str(row.get("canonical") or row.get("name") or row.get("slug") or "").strip()
+    return ""
+
+
 def add_staff_performance_service_sections(
     root: Path = REPO_ROOT,
     branches: tuple[str, ...] = SERVICE_SECTION_BRANCHES,
 ) -> dict[str, int]:
-    """Append the canonical service sections, preserving all existing YAML text."""
+    """Standardize visible sections and retain prior canonicals as legacy-only."""
 
     summary: dict[str, int] = {}
     for branch in branches:
@@ -219,68 +244,93 @@ def add_staff_performance_service_sections(
         rows = section_root.get("hr_performance") if isinstance(section_root, dict) else None
         if not isinstance(rows, list):
             raise ValueError(f"sections.hr_performance must be a list in {path}")
-        existing = {
-            str(
-                row if isinstance(row, str) else
-                row.get("canonical") or row.get("name") or row.get("slug") or ""
-            ).strip().casefold()
-            for row in rows
-            if isinstance(row, (str, dict))
-        }
-        missing = [
-            section
-            for section in STAFF_PERFORMANCE_SERVICE_SECTIONS
-            if section["canonical"].casefold() not in existing
+        legacy_rows = section_root.get("hr_performance_legacy", [])
+        if not isinstance(legacy_rows, list):
+            raise ValueError(f"sections.hr_performance_legacy must be a list in {path}")
+        standard = {section["canonical"].casefold() for section in STAFF_PERFORMANCE_SECTIONS}
+        legacy = [
+            canonical
+            for canonical in _unique(
+                [_section_canonical(row) for row in legacy_rows]
+                + [
+                    _section_canonical(row)
+                    for row in rows
+                    if _section_canonical(row).casefold() not in standard
+                ]
+            )
+            if canonical.casefold() not in standard
         ]
-        if missing:
-            path.write_text(_append_hr_performance_yaml(source, missing), encoding="utf-8")
-        summary[branch] = len(missing)
+        target_signature = [
+            (section["canonical"], section["label"], section["section_type"])
+            for section in STAFF_PERFORMANCE_SECTIONS
+        ]
+        current_signature = [
+            (
+                _section_canonical(row),
+                str(row.get("label") or "") if isinstance(row, dict) else "",
+                str(row.get("section_type") or "") if isinstance(row, dict) else "",
+            )
+            for row in rows
+        ]
+        existing_legacy = _unique(_section_canonical(row) for row in legacy_rows)
+        changed = current_signature != target_signature or existing_legacy != legacy
+        if changed:
+            path.write_text(
+                _replace_hr_performance_yaml(source, list(STAFF_PERFORMANCE_SECTIONS), legacy),
+                encoding="utf-8",
+            )
+        summary[branch] = int(changed)
     return summary
 
 
-def _append_hr_performance_yaml(source: str, sections: list[dict[str, str]]) -> str:
-    """Append list items without reserializing or reordering existing YAML."""
+def _replace_hr_performance_yaml(
+    source: str,
+    sections: list[dict[str, str]],
+    legacy: list[str],
+) -> str:
+    """Replace only the performance section blocks, preserving unrelated YAML."""
 
     lines = source.splitlines(keepends=True)
-    key_index = None
-    key_indent = ""
-    for index, line in enumerate(lines):
-        match = re.match(r"^(\s*)hr_performance:\s*(.*?)\s*(?:\n)?$", line)
-        if match:
-            key_index = index
-            key_indent = match.group(1)
-            remainder = match.group(2)
-            if remainder and remainder != "[]" and not remainder.startswith("#"):
-                raise ValueError("sections.hr_performance must use a YAML block list")
-            if remainder == "[]":
-                newline = "\n" if line.endswith("\n") else ""
-                lines[index] = f"{key_indent}hr_performance:{newline}"
-            break
-    if key_index is None:
+    legacy_block = _yaml_block(lines, "hr_performance_legacy")
+    if legacy_block is not None:
+        del lines[legacy_block[0]:legacy_block[1]]
+    current_block = _yaml_block(lines, "hr_performance")
+    if current_block is None:
         raise ValueError("Missing sections.hr_performance YAML key")
-
-    insert_at = len(lines)
-    for index in range(key_index + 1, len(lines)):
-        stripped = lines[index].strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        indent = len(lines[index]) - len(lines[index].lstrip())
-        if indent <= len(key_indent):
-            insert_at = index
-            break
-
-    if insert_at == len(lines) and lines and not lines[-1].endswith("\n"):
-        lines[-1] += "\n"
+    start, end, key_indent = current_block
     item_indent = key_indent + "  "
-    additions = []
+    replacement = [f"{key_indent}hr_performance:\n"]
     for section in sections:
-        additions.extend(
+        replacement.extend(
             (
                 f"{item_indent}- canonical: {section['canonical']}\n",
-                f"{item_indent}  label: {section['label']}\n",
+                f"{item_indent}  label: {json.dumps(section['label'])}\n",
                 f"{item_indent}  section_type: {section['section_type']}\n",
-                f"{item_indent}  description: {json.dumps(section['description'])}\n",
             )
         )
-    lines[insert_at:insert_at] = additions
+    if legacy:
+        replacement.append(f"{key_indent}hr_performance_legacy:\n")
+        replacement.extend(f"{item_indent}- {canonical}\n" for canonical in legacy)
+    lines[start:end] = replacement
     return "".join(lines)
+
+
+def _yaml_block(lines: list[str], key: str) -> tuple[int, int, str] | None:
+    for start, line in enumerate(lines):
+        match = re.match(rf"^(\s*){re.escape(key)}:\s*(.*?)\s*(?:\n)?$", line)
+        if not match:
+            continue
+        key_indent = match.group(1)
+        remainder = match.group(2)
+        if remainder and remainder != "[]" and not remainder.startswith("#"):
+            raise ValueError(f"sections.{key} must use a YAML block list")
+        end = len(lines)
+        for index in range(start + 1, len(lines)):
+            if not lines[index].strip() or lines[index].lstrip().startswith("#"):
+                continue
+            indent = len(lines[index]) - len(lines[index].lstrip())
+            if indent <= len(key_indent):
+                end = index
+                break
+        return start, end, key_indent
+    return None

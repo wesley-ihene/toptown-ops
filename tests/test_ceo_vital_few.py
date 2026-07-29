@@ -22,7 +22,9 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     assert payload["contract_version"] == "ceo-kpi.v1"
     assert payload["presentation_only"] is True
     assert payload["writes_back"] is False
-    assert len(by_id) == 8
+    assert len(by_id) == 6
+    assert "staff_productivity" not in by_id
+    assert "sales_per_active_staff" not in by_id
     assert by_id["average_basket"]["value"] == 8.75
     assert by_id["average_basket"]["owner"] == "CEO"
     assert by_id["average_basket"]["threshold"]["state"] == "breach"
@@ -39,9 +41,8 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     assert by_id["attendance_rate"]["threshold"]["boundary"] == 0.9
     assert by_id["stock_release_to_sales"]["cadence"] == "weekly"
     assert by_id["stock_release_to_sales"]["threshold"]["state"] == "breach"
-    assert by_id["staff_productivity"]["data_completeness"]["status"] == "complete"
     assert by_id["attendance_rate"]["source"]["records"]
-    assert waigani["exception_count"] == 7
+    assert waigani["exception_count"] == 5
     exceptions = {item["kpi_id"]: item for item in waigani["exceptions"]}
     assert exceptions["sales_per_labor_hour"]["owner"] == "Francis Ano"
     assert exceptions["sales_per_labor_hour"]["owner_role"] == "supervisor"
@@ -82,7 +83,9 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert "This week (Sat–Fri) · day 5 of 7 · from 2026-02-28" in default_html
     assert "No target set" in default_html
     assert "Today’s single priority" in default_html
-    assert default_html.count('class="kpi ') == 7
+    assert default_html.count('class="kpi ') == 5
+    assert "Staff productivity" not in default_html
+    assert "Sales per active staff" not in default_html
     assert "<h3>Conversion rate</h3>" not in default_html
     assert "Target / baseline" in default_html
     assert "Threshold" in default_html
@@ -99,7 +102,7 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     )
     full_html = full_page.body.decode("utf-8")
     assert full_page.status_code == 200
-    assert full_html.count('class="kpi ') == 8
+    assert full_html.count('class="kpi ') == 6
     assert "<h3>Conversion rate</h3>" in full_html
 
     rejected_write = dispatch_http_request(
@@ -131,7 +134,7 @@ def test_unexcused_absence_breaches_and_names_branch_and_count(
     assert payload["top_priority"]["message"] == "Priority: Waigani — Francis Ano: 1 staff absent without notice."
 
 
-def test_missing_staff_performance_report_names_supervisor(tmp_path: Path) -> None:
+def test_missing_staff_performance_inputs_do_not_create_retired_kpi_gap(tmp_path: Path) -> None:
     _seed_history(tmp_path)
     current_path = tmp_path / "analytics" / "branch_daily" / "waigani" / "2026-03-04.json"
     current = json.loads(current_path.read_text(encoding="utf-8"))
@@ -161,11 +164,11 @@ def test_missing_staff_performance_report_names_supervisor(tmp_path: Path) -> No
 
     payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
 
-    assert payload["top_priority"]["kind"] == "data_gap"
-    assert payload["top_priority"]["owner"] == "Francis Ano"
-    assert payload["top_priority"]["message"] == (
-        "Priority: Waigani — Francis Ano: no staff-performance report filed."
-    )
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    ids = {kpi["id"] for kpi in waigani["kpis"]}
+    assert "staff_productivity" not in ids
+    assert "sales_per_active_staff" not in ids
+    assert payload["top_priority"]["kind"] == "no_exception"
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,34 @@ branch: bena_road
 sections:
   hr_attendance: []
   hr_performance:
+    - canonical: mens
+      label: "Men's"
+      section_type: product
+    - canonical: ladies
+      label: "Ladies'"
+      section_type: product
+    - canonical: kids
+      label: "Kids'"
+      section_type: product
+    - canonical: shoes
+      label: "Shoe"
+      section_type: product
+    - canonical: beddings
+      label: "Beddings"
+      section_type: product
+    - canonical: door
+      label: "Door"
+      section_type: service
+    - canonical: pricing_room
+      label: "Pricing Room"
+      section_type: service
+    - canonical: till
+      label: "Till/Cashier"
+      section_type: service
+    - canonical: supervision
+      label: "Supervision"
+      section_type: service
+  hr_performance_legacy:
     - shoe_shop
     - kids_girls_ladies_dresses_jackets
     - creme_mens_tshirt_flannel_new_stock
@@ -10,19 +38,5 @@ sections:
     - ladies_tops_jeans_section
     - men_section
     - ladies_bottoms_section
-    - canonical: door
-      label: Doorman / Door Woman
-      section_type: service
-      description: Watches over the entrance. Covers both Main Door and Small Door posts.
-    - canonical: pricing_room
-      label: Pricing Room
-      section_type: service
-      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."
-    - canonical: till
-      label: Till / Cashier
-      section_type: service
-      description: "Cash points for cashiers and till monitors."
-    - canonical: supervision
-      label: Supervision / Floor
-      section_type: service
-      description: "Whole-shop oversight and floor supervision."
+    - kids_girls
+    - kids_boys

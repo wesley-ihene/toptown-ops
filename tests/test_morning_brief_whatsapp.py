@@ -24,8 +24,8 @@ def test_compute_brief_reuses_vital_few_values_and_handles_incomplete_data(
 
     assert brief.date_label == "Sun 26 Jul"
     assert brief.sales_and_trend == "K240 partial (▼40% vs 7-day avg)"
-    assert brief.priority == "Waigani — Francis Ano: sales per active staff breached."
-    assert brief.watch == "Waigani: Sales per active staff 60% below baseline."
+    assert brief.priority == "Waigani — Francis Ano: sales per labour hour breached."
+    assert brief.watch == "Waigani: Sales per labour hour 60% below baseline."
     assert brief.completeness == "3/4 branches complete"
     assert all("\n" not in value for value in brief.variables())
 
@@ -102,7 +102,7 @@ def test_dry_run_prints_payload_writes_log_and_never_calls_http(
     assert output.count('"type": "template"') == 2
     assert output.count('"type": "text"') == 10
     assert '"code": "en_US"' in output
-    assert '"text": "Waigani — Francis Ano: sales per active staff breached."' in output
+    assert '"text": "Waigani — Francis Ano: sales per labour hour breached."' in output
     assert '"text": "Priority: Waigani' not in output
     assert "status=dry-run" in output
     log_path = tmp_path / "reports" / "brief" / "2026-07-26.log"

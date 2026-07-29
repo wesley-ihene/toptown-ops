@@ -801,7 +801,7 @@ def _optional_int(value: Any) -> int | None:
 
 
 def _downstream_values(report: ValidatedReport) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Keep advisory-only appraisal values outside the signal outbox."""
+    """Keep retired staff activity/appraisal values outside the signal outbox."""
 
     if report.report_type != "hr_performance":
         return list(report.lines), report.metrics
@@ -810,14 +810,10 @@ def _downstream_values(report: ValidatedReport) -> tuple[list[dict[str, Any]], d
         "staff_name",
         "section",
         "role",
-        "items_moved",
-        "assisting_count",
-        "attendance_status",
     )
-    metric_fields = ("total_items_moved", "total_assisting", "staff_count")
     return (
         [{key: line.get(key) for key in line_fields} for line in report.lines],
-        {key: report.metrics[key] for key in metric_fields},
+        {"staff_count": report.metrics["staff_count"]},
     )
 
 

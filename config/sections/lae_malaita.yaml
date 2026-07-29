@@ -2,6 +2,34 @@ branch: lae_malaita
 sections:
   hr_attendance: []
   hr_performance:
+    - canonical: mens
+      label: "Men's"
+      section_type: product
+    - canonical: ladies
+      label: "Ladies'"
+      section_type: product
+    - canonical: kids
+      label: "Kids'"
+      section_type: product
+    - canonical: shoes
+      label: "Shoe"
+      section_type: product
+    - canonical: beddings
+      label: "Beddings"
+      section_type: product
+    - canonical: door
+      label: "Door"
+      section_type: service
+    - canonical: pricing_room
+      label: "Pricing Room"
+      section_type: service
+    - canonical: till
+      label: "Till/Cashier"
+      section_type: service
+    - canonical: supervision
+      label: "Supervision"
+      section_type: service
+  hr_performance_legacy:
     - mens_shorts
     - kids_shorts
     - kids_boys_pants
@@ -25,19 +53,5 @@ sections:
     - household_rummage
     - shoe_shop
     - ladies_bra_underwear
-    - canonical: door
-      label: Doorman / Door Woman
-      section_type: service
-      description: Watches over the entrance. Covers both Main Door and Small Door posts.
-    - canonical: pricing_room
-      label: Pricing Room
-      section_type: service
-      description: "Assists the pricing clerk: breaking open bales, sorting, grading, hanging and clipping clothes."
-    - canonical: till
-      label: Till / Cashier
-      section_type: service
-      description: "Cash points for cashiers and till monitors."
-    - canonical: supervision
-      label: Supervision / Floor
-      section_type: service
-      description: "Whole-shop oversight and floor supervision."
+    - kids_girls
+    - kids_boys
