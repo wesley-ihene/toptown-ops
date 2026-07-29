@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from analytics.ceo_vital_few import build_phase1_dashboard
+from analytics.ceo_vital_few import _week_start_and_days_elapsed, build_phase1_dashboard
 from analytics.phase4_portal import dispatch_http_request
 
 
@@ -79,6 +79,7 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert default_html.index("Branch Scoreboard") < default_html.index("Today’s single priority")
     assert "Shared team scoreboard" in default_html
     assert "Weekly Sales vs Target" in default_html
+    assert "This week (Sat–Fri) · day 5 of 7 · from 2026-02-28" in default_html
     assert "No target set" in default_html
     assert "Today’s single priority" in default_html
     assert default_html.count('class="kpi ') == 7
@@ -277,7 +278,24 @@ def test_unexcused_absence_floor_is_config_driven(tmp_path: Path) -> None:
     assert absence["threshold"]["state"] == "healthy"
 
 
-def test_branch_scoreboard_sums_trailing_seven_days_and_flags_missing_day(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("report_date", "expected_start", "expected_days"),
+    [
+        (date(2026, 2, 28), date(2026, 2, 28), 1),
+        (date(2026, 3, 4), date(2026, 2, 28), 5),
+        (date(2026, 3, 6), date(2026, 2, 28), 7),
+    ],
+    ids=["saturday", "mid_week", "friday"],
+)
+def test_week_start_and_days_elapsed(
+    report_date: date,
+    expected_start: date,
+    expected_days: int,
+) -> None:
+    assert _week_start_and_days_elapsed(report_date) == (expected_start, expected_days)
+
+
+def test_branch_scoreboard_sums_saturday_to_report_date_and_flags_missing_day(tmp_path: Path) -> None:
     _seed_history(tmp_path)
     (tmp_path / "analytics" / "branch_daily" / "waigani" / "2026-03-01.json").unlink()
 
@@ -288,14 +306,16 @@ def test_branch_scoreboard_sums_trailing_seven_days_and_flags_missing_day(tmp_pa
 
     assert scoreboard["daily"]["foot_traffic"]["value"] == 100.0
     assert scoreboard["daily"]["sales"]["value"] == 700.0
-    assert scoreboard["weekly"]["foot_traffic"]["value"] == 600.0
-    assert scoreboard["weekly"]["sales"]["value"] == 5700.0
-    assert scoreboard["weekly"]["sales"]["observed_days"] == 6
+    assert scoreboard["window_start"] == "2026-02-28"
+    assert scoreboard["days_elapsed"] == 5
+    assert scoreboard["weekly"]["foot_traffic"]["value"] == 400.0
+    assert scoreboard["weekly"]["sales"]["value"] == 3700.0
+    assert scoreboard["weekly"]["sales"]["observed_days"] == 4
     assert scoreboard["data_completeness"]["status"] == "partial"
     assert scoreboard["triggers_exceptions"] is False
-    assert enterprise_scoreboard["weekly"]["foot_traffic"]["value"] == 600.0
-    assert enterprise_scoreboard["weekly"]["sales"]["value"] == 5700.0
-    assert enterprise_scoreboard["data_completeness"]["expected_units"] == 28
+    assert enterprise_scoreboard["weekly"]["foot_traffic"]["value"] == 400.0
+    assert enterprise_scoreboard["weekly"]["sales"]["value"] == 3700.0
+    assert enterprise_scoreboard["data_completeness"]["expected_units"] == 20
     assert enterprise_scoreboard["data_completeness"]["status"] == "partial"
 
 
@@ -326,14 +346,27 @@ def test_enterprise_scoreboard_sums_all_branches(tmp_path: Path) -> None:
 
     assert enterprise["daily"]["foot_traffic"]["value"] == 100.0
     assert enterprise["daily"]["sales"]["value"] == 1000.0
-    assert enterprise["weekly"]["foot_traffic"]["value"] == 700.0
-    assert enterprise["weekly"]["sales"]["value"] == 7000.0
+    assert enterprise["weekly"]["foot_traffic"]["value"] == 500.0
+    assert enterprise["weekly"]["sales"]["value"] == 5000.0
     assert enterprise["data_completeness"]["status"] == "complete"
-    assert enterprise["data_completeness"]["expected_units"] == 28
+    assert enterprise["data_completeness"]["expected_units"] == 20
     for branch_scope in payload["branches"]:
         expected_daily_sales = branch_sales[branch_scope["scope_id"]]
         assert branch_scope["scoreboard"]["daily"]["sales"]["value"] == expected_daily_sales
-        assert branch_scope["scoreboard"]["weekly"]["sales"]["value"] == expected_daily_sales * 7
+        assert branch_scope["scoreboard"]["weekly"]["sales"]["value"] == expected_daily_sales * 5
+
+
+def test_scoreboard_resets_on_saturday(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+
+    payload = build_phase1_dashboard("2026-02-28", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    scoreboard = waigani["scoreboard"]
+
+    assert scoreboard["window_start"] == "2026-02-28"
+    assert scoreboard["days_elapsed"] == 1
+    assert scoreboard["weekly"]["foot_traffic"]["value"] == 100.0
+    assert scoreboard["weekly"]["sales"]["value"] == 1000.0
 
 
 def test_average_basket_is_unavailable_when_customers_served_is_zero(tmp_path: Path) -> None:
@@ -354,11 +387,11 @@ def test_average_basket_is_unavailable_when_customers_served_is_zero(tmp_path: P
 
 
 @pytest.mark.parametrize(
-    ("target", "expected_state", "expected_percentage", "expected_gap"),
+    ("target", "expected_state", "expected_pro_rata", "expected_percentage", "expected_gap"),
     [
-        (7000, "breach", 0.9571, -300.0),
-        (6000, "healthy", 1.1167, 700.0),
-        (None, "no_target_set", None, None),
+        (7000, "breach", 5000.0, 0.94, -300.0),
+        (6000, "healthy", 4285.7143, 1.0967, 414.2857),
+        (None, "no_target_set", None, None, None),
     ],
     ids=["below_target", "above_target", "no_target"],
 )
@@ -366,6 +399,7 @@ def test_weekly_sales_vs_target_is_config_driven_and_supervisor_owned(
     tmp_path: Path,
     target: int | None,
     expected_state: str,
+    expected_pro_rata: float | None,
     expected_percentage: float | None,
     expected_gap: float | None,
 ) -> None:
@@ -387,11 +421,58 @@ def test_weekly_sales_vs_target_is_config_driven_and_supervisor_owned(
 
     assert signal["id"] == "weekly_sales_vs_target"
     assert signal["owner"] == "Francis Ano"
-    assert signal["weekly_sales"] == 6700.0
+    assert signal["weekly_sales"] == 4700.0
+    assert signal["days_elapsed"] == 5
+    assert signal["pro_rata_target"] == expected_pro_rata
     assert signal["percentage_of_target"] == expected_percentage
     assert signal["gap"] == expected_gap
     assert signal["threshold"]["state"] == expected_state
     assert all(exception["kpi_id"] != signal["id"] for exception in waigani["exceptions"])
+
+
+def test_weekly_sales_target_card_shows_pro_rata_pace_context(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    (tmp_path / "config" / "sales_targets.yaml").write_text(
+        "weekly_sales_targets:\n"
+        "  waigani: 7000\n",
+        encoding="utf-8",
+    )
+
+    page = dispatch_http_request(
+        method="GET",
+        target="/ceo/vital-few?date=2026-03-04&branch=waigani",
+        root=tmp_path,
+    )
+    html = page.body.decode("utf-8")
+
+    assert '<article class="panel signal breach">' in html
+    assert '<div class="value">94.0%</div>' in html
+    assert "K300.00 below pro-rata target" in html
+    assert (
+        "Week-to-date sales K4,700.00 · day 5 of 7 · pro-rata target K5,000.00 "
+        "· full weekly target K7,000.00"
+    ) in html
+
+
+def test_friday_sales_pace_uses_full_weekly_target(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    sales_targets = tmp_path / "config" / "sales_targets.yaml"
+    sales_targets.write_text(
+        "weekly_sales_targets:\n"
+        "  waigani: 7000\n",
+        encoding="utf-8",
+    )
+
+    payload = build_phase1_dashboard("2026-02-27", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    signal = waigani["role_signals"][0]
+
+    assert signal["days_elapsed"] == 7
+    assert signal["weekly_sales"] == 7000.0
+    assert signal["pro_rata_target"] == signal["target"] == 7000.0
+    assert signal["percentage_of_target"] == 1.0
+    assert signal["gap"] == 0.0
+    assert signal["threshold"]["state"] == "healthy"
 
 
 def test_existing_deprecated_ceo_routes_remain_hidden(tmp_path: Path) -> None:

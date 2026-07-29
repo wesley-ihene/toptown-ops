@@ -313,16 +313,17 @@ def _build_scoreboard(
     report_date: date,
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
 ) -> dict[str, Any]:
+    week_start, days_elapsed = _week_start_and_days_elapsed(report_date)
     daily_traffic = dict(series.get(report_date, {}).get("_scoreboard_traffic") or _empty_observation())
     daily_sales = dict(series.get(report_date, {}).get("_scoreboard_sales") or _empty_observation())
-    weekly_traffic = _scoreboard_window(series, "_scoreboard_traffic", report_date, 7)
-    weekly_sales = _scoreboard_window(series, "_scoreboard_sales", report_date, 7)
+    weekly_traffic = _scoreboard_window(series, "_scoreboard_traffic", report_date, days_elapsed)
+    weekly_sales = _scoreboard_window(series, "_scoreboard_sales", report_date, days_elapsed)
     weekly_metrics = (weekly_traffic, weekly_sales)
     complete = all(metric["coverage_complete"] for metric in weekly_metrics)
     available = any(metric["value"] is not None for metric in weekly_metrics)
     status = "complete" if complete else ("partial" if available else "unavailable")
     if status == "complete":
-        note = "Complete trailing 7-day coverage."
+        note = "Complete week-to-date coverage."
     else:
         note = (
             "Partial data: "
@@ -333,8 +334,9 @@ def _build_scoreboard(
         "label": "Branch Scoreboard",
         "description": "Shared team scoreboard",
         "report_date": report_date.isoformat(),
-        "window_start": (report_date - timedelta(days=6)).isoformat(),
+        "window_start": week_start.isoformat(),
         "window_end": report_date.isoformat(),
+        "days_elapsed": days_elapsed,
         "daily": {
             "foot_traffic": _scoreboard_metric(daily_traffic, unit="CUSTOMERS"),
             "sales": _scoreboard_metric(daily_sales, unit="PGK"),
@@ -353,6 +355,11 @@ def _build_scoreboard(
         "informational_only": True,
         "triggers_exceptions": False,
     }
+
+
+def _week_start_and_days_elapsed(report_date: date) -> tuple[date, int]:
+    week_start = report_date - timedelta(days=(report_date.weekday() - 5) % 7)
+    return week_start, (report_date - week_start).days + 1
 
 
 def _scoreboard_window(
@@ -415,30 +422,35 @@ def _build_weekly_sales_target_signal(
 ) -> dict[str, Any]:
     sales_metric = (scoreboard.get("weekly") or {}).get("sales") or {}
     weekly_sales = _to_number(sales_metric.get("value"))
-    percentage = None if target is None or weekly_sales is None else weekly_sales / target
-    gap = None if target is None or weekly_sales is None else weekly_sales - target
+    days_elapsed = int(scoreboard.get("days_elapsed") or 0)
+    pro_rata_target = None if target is None else target * days_elapsed / 7
+    percentage = None if pro_rata_target is None or weekly_sales is None else weekly_sales / pro_rata_target
+    gap = None if pro_rata_target is None or weekly_sales is None else weekly_sales - pro_rata_target
     if target is None:
         state = "no_target_set"
     elif weekly_sales is None:
         state = "unavailable"
     else:
-        state = "breach" if weekly_sales < target else "healthy"
+        state = "breach" if weekly_sales < pro_rata_target else "healthy"
     return {
         "id": "weekly_sales_vs_target",
         "domain": "branch_health",
         "label": "Weekly Sales vs Target",
-        "formula": "trailing 7-day sales ÷ management weekly target",
+        "formula": "week-to-date sales ÷ pro-rata management weekly target",
         "owner_role": "supervisor",
         "owner": owner,
         "weekly_sales": _round(weekly_sales),
         "target": _round(target),
+        "pro_rata_target": _round(pro_rata_target),
+        "week_start": scoreboard.get("window_start"),
+        "days_elapsed": days_elapsed,
         "percentage_of_target": _round(percentage),
         "gap": _round(gap),
         "unit": "PGK",
         "threshold": {
             "state": state,
-            "rule": "Breach when trailing 7-day sales are below the configured weekly target.",
-            "boundary": _round(target),
+            "rule": "Breach when week-to-date sales are below the pro-rata weekly target.",
+            "boundary": _round(pro_rata_target),
             "deviation_pct": _round(None if percentage is None else max(0.0, (1 - percentage) * 100)),
         },
         "data_completeness": {

@@ -173,7 +173,7 @@ def _scoreboard_panel(scoreboard: Mapping[str, Any], scope_name: str) -> str:
     return (
         '<section class="panel scoreboard">'
         '<div class="scoreboard-head"><div><div class="eyebrow" style="color:var(--teal)">Shared team scoreboard</div>'
-        f'<h2>Branch Scoreboard · {escape(scope_name)}</h2><p>Daily results and trailing 7 days ending {escape(str(scoreboard.get("window_end") or ""))}.</p></div>'
+        f'<h2>Branch Scoreboard · {escape(scope_name)}</h2><p>Daily results · This week (Sat–Fri) · day {escape(str(scoreboard.get("days_elapsed") or ""))} of 7 · from {escape(str(scoreboard.get("window_start") or ""))}.</p></div>'
         '<span class="badge healthy">Informational</span></div>'
         f'<div class="scoreboard-grid">{cards}</div>{note}</section>'
     )
@@ -188,24 +188,24 @@ def _sales_target_card(branch_name: str, signal: Mapping[str, Any]) -> str:
         detail = "Set in config/sales_targets.yaml; this does not breach."
     else:
         value = _format_value(signal.get("percentage_of_target"), "PERCENT")
-        detail = _sales_gap_text(signal.get("gap"))
+        detail = _sales_gap_text(signal.get("gap"), qualifier="pro-rata target")
     return f"""<article class="panel signal {escape(state)}">
       <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(branch_name)}</div><h3>Weekly Sales vs Target</h3><span class="fine"><strong>Owner: {escape(str(signal.get('owner') or 'unassigned'))}</strong></span></div><span class="badge {escape(state)}">{escape(state_label)}</span></div>
       <div class="value">{value}</div>
       <p class="fine"><strong>{escape(detail)}</strong></p>
-      <p class="fine">Weekly sales {_format_value(signal.get('weekly_sales'), 'PGK')} · target {_format_value(signal.get('target'), 'PGK')}</p>
+      <p class="fine">Week-to-date sales {_format_value(signal.get('weekly_sales'), 'PGK')} · day {escape(str(signal.get('days_elapsed') or ''))} of 7 · pro-rata target {_format_value(signal.get('pro_rata_target'), 'PGK')} · full weekly target {_format_value(signal.get('target'), 'PGK')}</p>
     </article>"""
 
 
-def _sales_gap_text(value: Any) -> str:
+def _sales_gap_text(value: Any, *, qualifier: str = "target") -> str:
     if value is None:
         return "Gap unavailable"
     number = float(value)
     if number < 0:
-        return f"K{abs(number):,.2f} below target"
+        return f"K{abs(number):,.2f} below {qualifier}"
     if number > 0:
-        return f"K{number:,.2f} above target"
-    return "On target"
+        return f"K{number:,.2f} above {qualifier}"
+    return f"On {qualifier}"
 
 
 def _kpi_card(kpi: Mapping[str, Any]) -> str:
