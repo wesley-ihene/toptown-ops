@@ -51,6 +51,7 @@ _BRANCH_HINT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:lae\s+)?malaita(?:\s+street)?\b", flags=re.IGNORECASE), "lae_malaita"),
     (re.compile(r"\b(?:lae\s+)?5th\s+street\b", flags=re.IGNORECASE), "lae_5th_street"),
     (re.compile(r"\bbena(?:\s+road)?\b", flags=re.IGNORECASE), "bena_road"),
+    (re.compile(r"\bluva\s*lave\b", flags=re.IGNORECASE), "luvalave"),
 )
 
 

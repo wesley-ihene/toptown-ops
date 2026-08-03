@@ -567,8 +567,11 @@ def test_all_branch_sections_and_dropdown_labels_are_uniform(capture_app):
     ]
     for branch in SERVICE_SECTION_BRANCHES:
         assert masters.section_choices(branch) == expected_choices
-        assert "kids_girls" in masters.sections(branch)
-        assert "kids_boys" in masters.sections(branch)
+        if branch == "luvalave":
+            assert masters.sections(branch) == [row["canonical"] for row in STAFF_PERFORMANCE_SECTIONS]
+        else:
+            assert "kids_girls" in masters.sections(branch)
+            assert "kids_boys" in masters.sections(branch)
 
     client = capture_app.test_client()
     assert _login(client).status_code == 302
@@ -1153,6 +1156,7 @@ def test_current_staff_seed_counts_match_reconciled_rosters(tmp_path):
         "bena_road": 27,
         "lae_malaita": 27,
         "lae_5th_street": 18,
+        "luvalave": 0,
     }
 
 

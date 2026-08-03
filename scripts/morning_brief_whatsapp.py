@@ -22,7 +22,7 @@ from urllib import error, request
 from dotenv import load_dotenv
 
 from analytics.ceo_vital_few import build_phase1_dashboard
-from packages.branch_registry import CANONICAL_BRANCHES
+from packages.branch_registry import active_branch_slugs
 from packages.common.analytics_loader import load_branch_analytics
 from packages.common.paths import REPO_ROOT
 
@@ -81,21 +81,19 @@ def compute_brief(report_date: date, *, root: str | Path = REPO_ROOT) -> Brief:
     """Build the brief from branch analytics and the vital-few contract."""
 
     dashboard = build_phase1_dashboard(report_date.isoformat(), root=root)
-    branches = tuple(sorted(CANONICAL_BRANCHES))
     totals = [
-        _enterprise_sales(report_date - timedelta(days=offset), branches=branches, root=root)
+        _enterprise_sales(report_date - timedelta(days=offset), root=root)
         for offset in range(0, 8)
     ]
-    current_total, current_sales_count = totals[0]
+    current_total, current_sales_count, expected_count = totals[0]
     history = [
         total
-        for total, count in totals[1:]
-        if total is not None and count == len(branches)
+        for total, count, expected in totals[1:]
+        if total is not None and count == expected == expected_count
     ]
     trailing_average = (sum(history) / 7) if len(history) == 7 else None
 
     complete_count = _complete_branch_count(dashboard)
-    expected_count = len(branches)
     return Brief(
         date_label=f"{report_date:%a} {report_date.day} {report_date:%b}",
         sales_and_trend=_format_sales_and_trend(
@@ -289,9 +287,9 @@ def main(
 def _enterprise_sales(
     report_date: date,
     *,
-    branches: Sequence[str],
     root: str | Path,
-) -> tuple[float | None, int]:
+) -> tuple[float | None, int, int]:
+    branches = active_branch_slugs(report_date, root=root)
     values: list[float] = []
     for branch in branches:
         payload, _ = load_branch_analytics(
@@ -303,7 +301,7 @@ def _enterprise_sales(
         value = _number(payload.get("gross_sales")) if isinstance(payload, Mapping) else None
         if value is not None:
             values.append(value)
-    return (sum(values), len(values)) if values else (None, 0)
+    return (sum(values), len(values), len(branches)) if values else (None, 0, len(branches))
 
 
 def _complete_branch_count(dashboard: Mapping[str, Any]) -> int:

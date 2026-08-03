@@ -16,7 +16,11 @@ from typing import Any
 
 import yaml
 
-from packages.branch_registry import CANONICAL_BRANCHES, canonical_branch_slug_or_none
+from packages.branch_registry import (
+    active_branch_records,
+    canonical_branch_slug_or_none,
+    configured_branch_records,
+)
 from packages.common.paths import REPO_ROOT
 
 CONTRACT_VERSION = "ceo-kpi.v1"
@@ -109,14 +113,22 @@ def build_phase1_dashboard(
     """Build the versioned Phase 1 dashboard contract without writing state."""
 
     selected_date = _iso_date(report_date)
+    base_root = Path(root) if root is not None else REPO_ROOT
     selected_branch = None
     if branch:
         selected_branch = canonical_branch_slug_or_none(branch)
         if selected_branch is None:
             raise ValueError(f"unknown branch: {branch}")
 
-    branches = sorted(CANONICAL_BRANCHES)
-    base_root = Path(root) if root is not None else REPO_ROOT
+    registry = configured_branch_records(base_root)
+    active_records = sorted(
+        active_branch_records(selected_date, root=base_root),
+        key=lambda record: record.slug,
+    )
+    branches = [record.slug for record in active_records]
+    records_by_slug = {record.slug: record for record in registry}
+    if selected_branch is not None and selected_branch not in branches:
+        raise ValueError(f"branch is not active on {selected_date.isoformat()}: {selected_branch}")
     unexcused_absence_floor = _load_unexcused_absence_floor(base_root)
     branch_owners = _load_branch_owners(base_root)
     weekly_sales_targets = _load_weekly_sales_targets(base_root)
@@ -125,13 +137,21 @@ def build_phase1_dashboard(
         branch_slug: {
             day: _load_branch_day(base_root, branch_slug, day)
             for day in dates
+            if records_by_slug[branch_slug].is_active_on(day)
         }
         for branch_slug in branches
     }
     enterprise_series = {
         day: _aggregate_enterprise_day(
-            {branch_slug: branch_series[branch_slug][day] for branch_slug in branches},
-            expected_branches=len(branches),
+            {
+                branch_slug: branch_series[branch_slug][day]
+                for branch_slug in branches
+                if day in branch_series[branch_slug]
+            },
+            expected_branches=sum(
+                records_by_slug[branch_slug].is_active_on(day)
+                for branch_slug in branches
+            ),
         )
         for day in dates
     }
@@ -140,12 +160,13 @@ def build_phase1_dashboard(
         _build_scope(
             scope="branch",
             scope_id=branch_slug,
-            display_name=CANONICAL_BRANCHES[branch_slug],
+            display_name=records_by_slug[branch_slug].display_name,
             report_date=selected_date,
             series=branch_series[branch_slug],
             unexcused_absence_floor=unexcused_absence_floor,
             branch_owners=branch_owners,
             weekly_sales_target=weekly_sales_targets.get(branch_slug),
+            active_from=records_by_slug[branch_slug].active_from,
         )
         for branch_slug in branches
     ]
@@ -158,6 +179,7 @@ def build_phase1_dashboard(
         unexcused_absence_floor=unexcused_absence_floor,
         branch_owners=branch_owners,
         weekly_sales_target=None,
+        active_from=None,
     )
     priority_pool = (
         next((scope["exceptions"] for scope in branch_scopes if scope["scope_id"] == selected_branch), [])
@@ -218,6 +240,7 @@ def _build_scope(
     unexcused_absence_floor: int,
     branch_owners: Mapping[str, Mapping[str, str]],
     weekly_sales_target: float | None,
+    active_from: date | None,
 ) -> dict[str, Any]:
     kpis = [
         _build_kpi(
@@ -236,7 +259,11 @@ def _build_scope(
             owner_role=kpi["owner_role"],
             branch_owners=branch_owners,
         )
-    scoreboard = _build_scoreboard(report_date=report_date, series=series)
+    scoreboard = _build_scoreboard(
+        report_date=report_date,
+        series=series,
+        active_from=active_from,
+    )
     role_signals = []
     if scope == "branch":
         role_signals.append(
@@ -288,8 +315,12 @@ def _build_scoreboard(
     *,
     report_date: date,
     series: Mapping[date, Mapping[str, Mapping[str, Any]]],
+    active_from: date | None,
 ) -> dict[str, Any]:
     week_start, days_elapsed = _week_start_and_days_elapsed(report_date)
+    if active_from is not None and active_from > week_start:
+        week_start = active_from
+        days_elapsed = (report_date - week_start).days + 1
     daily_traffic = dict(series.get(report_date, {}).get("_scoreboard_traffic") or _empty_observation())
     daily_sales = dict(series.get(report_date, {}).get("_scoreboard_sales") or _empty_observation())
     weekly_traffic = _scoreboard_window(series, "_scoreboard_traffic", report_date, days_elapsed)

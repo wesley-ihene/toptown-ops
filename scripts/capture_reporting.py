@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import date
 import os
 from pathlib import Path
 import sqlite3
 from typing import Iterator, Sequence
 
 from apps.data_capture.master_data import MasterData
+from packages.branch_registry import active_branch_slugs
 from packages.common.paths import REPO_ROOT
 
 
@@ -23,14 +25,24 @@ def capture_database_path(repo_root: str | Path = REPO_ROOT) -> Path:
     return Path(configured) if configured else Path(repo_root) / "data" / "capture.sqlite3"
 
 
-def configured_branches(repo_root: str | Path = REPO_ROOT) -> list[str]:
-    """Load canonical branch slugs from the capture app's master-data adapter."""
+def configured_branches(
+    repo_root: str | Path = REPO_ROOT,
+    *,
+    active_on: date | None = None,
+) -> list[str]:
+    """Load all configured branches, or only those active on one date."""
 
     branches = MasterData(root=Path(repo_root)).branches()
     if not branches:
         raise ReportingError("No canonical branches are configured in config/branches.yaml.")
     if len(branches) != len(set(branches)):
         raise ReportingError("config/branches.yaml contains duplicate branch slugs.")
+    if active_on is not None:
+        try:
+            active = set(active_branch_slugs(active_on, root=repo_root))
+        except ValueError as error:
+            raise ReportingError(str(error)) from error
+        branches = [branch for branch in branches if branch in active]
     return branches
 
 

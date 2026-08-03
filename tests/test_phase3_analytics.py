@@ -215,6 +215,12 @@ def test_section_productivity_groups_sections_and_tracks_unresolved(tmp_path: Pa
 
 
 def test_branch_comparison_ranks_branches_and_writes_output(tmp_path: Path) -> None:
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "branches.yaml").write_text(
+        "branches:\n  - slug: waigani\n  - slug: bena_road\n",
+        encoding="utf-8",
+    )
     _write_sales_record(tmp_path, "waigani", "2026-04-07", gross_sales=1200.0, traffic=12, served=9, sales_per_labor_hour=300.0)
     _write_staff_record(
         tmp_path,

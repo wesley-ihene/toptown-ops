@@ -7,3 +7,9 @@ branches:
     name: ""
   - slug: lae_5th_street
     name: ""
+  - slug: luvalave
+    name: "LuvaLave"
+    town: "Goroka"
+    channel_label: "[GOROKA – LUVALAVE]"
+    # Set to the first date LuvaLave files daily reports; pending branches are not expected.
+    active_from: null

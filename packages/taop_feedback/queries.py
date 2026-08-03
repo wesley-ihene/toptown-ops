@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 import json
 import logging
 from pathlib import Path
 from typing import Any
 
 from packages.normalization.branches import normalize_branch
+from packages.branch_registry import active_branch_slugs
 from packages.normalization.dates import normalize_report_date
 from packages.record_store.paths import get_structured_path_for_root
 
-_BRANCH_ORDER = ("waigani", "lae_5th_street", "lae_malaita", "bena_road")
+_BRANCH_ORDER = ("waigani", "lae_5th_street", "lae_malaita", "bena_road", "luvalave")
 _BRANCH_DISPLAY = {
     "waigani": "Waigani",
     "lae_5th_street": "LAE 5th Street",
     "lae_malaita": "LAE Malaita",
     "bena_road": "Bena Road",
+    "luvalave": "LuvaLave",
 }
 _QUERY_CONFIG = {
     "attendance_receipt_status": {
@@ -121,7 +124,7 @@ def _single_report_status_response(
     workspace_root: Path,
 ) -> dict[str, Any]:
     config = _QUERY_CONFIG[query_type]
-    branches = _target_branches(branch)
+    branches = _target_branches(branch, report_date=report_date, workspace_root=workspace_root)
     status = _status_for_signal(
         signal_type=str(config["signal_type"]),
         report_date=report_date,
@@ -178,13 +181,13 @@ def _combined_report_status_response(
     attendance = _status_for_signal(
         signal_type="hr_attendance",
         report_date=report_date,
-        branches=_target_branches(branch),
+        branches=_target_branches(branch, report_date=report_date, workspace_root=workspace_root),
         workspace_root=workspace_root,
     )
     bale = _status_for_signal(
         signal_type="pricing_stock_release",
         report_date=report_date,
-        branches=_target_branches(branch),
+        branches=_target_branches(branch, report_date=report_date, workspace_root=workspace_root),
         workspace_root=workspace_root,
     )
     sections = [
@@ -450,13 +453,20 @@ def _render_status_section(status: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-def _target_branches(branch: str | None) -> tuple[str, ...]:
+def _target_branches(
+    branch: str | None,
+    *,
+    report_date: str,
+    workspace_root: Path,
+) -> tuple[str, ...]:
     if branch is not None:
         normalized = _normalized_branch(branch)
         if normalized is not None:
             return (normalized,)
         return (branch,)
-    return _BRANCH_ORDER
+    active = set(active_branch_slugs(date.fromisoformat(report_date), root=workspace_root))
+    ordered = tuple(branch_slug for branch_slug in _BRANCH_ORDER if branch_slug in active)
+    return ordered + tuple(sorted(active.difference(ordered)))
 
 
 def _display_branch(branch: str) -> str:

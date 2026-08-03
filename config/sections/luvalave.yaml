@@ -1,0 +1,31 @@
+branch: luvalave
+sections:
+  hr_attendance: []
+  hr_performance:
+    - canonical: mens
+      label: "Men's"
+      section_type: product
+    - canonical: ladies
+      label: "Ladies'"
+      section_type: product
+    - canonical: kids
+      label: "Kids'"
+      section_type: product
+    - canonical: shoes
+      label: "Shoe"
+      section_type: product
+    - canonical: beddings
+      label: "Beddings"
+      section_type: product
+    - canonical: door
+      label: "Door"
+      section_type: service
+    - canonical: pricing_room
+      label: "Pricing Room"
+      section_type: service
+    - canonical: till
+      label: "Till/Cashier"
+      section_type: service
+    - canonical: supervision
+      label: "Supervision"
+      section_type: service

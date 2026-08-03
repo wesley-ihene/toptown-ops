@@ -122,6 +122,30 @@ def test_completeness_handles_missing_database_without_creating_it(
     assert not missing.exists()
 
 
+def test_completeness_only_expects_new_branch_from_active_from(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _capture_fixture(tmp_path, monkeypatch)
+    (tmp_path / "config" / "branches.yaml").write_text(
+        "branches:\n"
+        "  - slug: waigani\n"
+        "  - slug: bena_road\n"
+        "  - slug: luvalave\n"
+        "    active_from: 2026-08-10\n",
+        encoding="utf-8",
+    )
+
+    assert completeness_main(["--date", "2026-08-09"], repo_root=tmp_path) == 1
+    before = capsys.readouterr().out
+    assert "luvalave" not in before
+    assert "Attendance complete: 0/2 branches" in before
+
+    assert completeness_main(["--date", "2026-08-10"], repo_root=tmp_path) == 1
+    on_date = capsys.readouterr().out
+    assert "luvalave: hr_attendance [PAYROLL-CRITICAL]: ❌ MISSING" in on_date
+    assert "Attendance complete: 0/3 branches" in on_date
+
+
 def test_pay_period_summary_counts_statuses_gaps_and_current_labour_hours(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:

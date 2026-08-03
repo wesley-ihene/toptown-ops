@@ -14,7 +14,13 @@ import yaml
 from packages.common.paths import REPO_ROOT
 
 
-SERVICE_SECTION_BRANCHES = ("waigani", "bena_road", "lae_malaita", "lae_5th_street")
+SERVICE_SECTION_BRANCHES = (
+    "waigani",
+    "bena_road",
+    "lae_malaita",
+    "lae_5th_street",
+    "luvalave",
+)
 STAFF_PERFORMANCE_SECTIONS = (
     {"canonical": "mens", "label": "Men's", "section_type": "product"},
     {"canonical": "ladies", "label": "Ladies'", "section_type": "product"},

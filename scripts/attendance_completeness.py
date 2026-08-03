@@ -124,7 +124,7 @@ def main(
     report_date = args.date or yesterday_in_png(now)
 
     try:
-        branches = configured_branches(repo_root)
+        branches = configured_branches(repo_root, active_on=report_date)
         with readonly_capture_connection(capture_database_path(repo_root)) as connection:
             filed = filed_reports_for_date(
                 connection, report_date=report_date, branches=branches

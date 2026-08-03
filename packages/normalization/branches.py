@@ -16,6 +16,7 @@ CANONICAL_BRANCHES = {
     "bena_road": "Bena Road",
     "lae_malaita": "Lae Malaita",
     "lae_5th_street": "Lae 5th Street",
+    "luvalave": "LuvaLave",
 }
 
 BRANCH_ALIASES: dict[str, str] = {
@@ -58,6 +59,16 @@ BRANCH_ALIASES: dict[str, str] = {
     "ttc 5th street lae branch": "lae_5th_street",
     "ttc lae 5th street": "lae_5th_street",
     "ttc lae 5th street branch": "lae_5th_street",
+    "luvalave": "luvalave",
+    "luva lave": "luvalave",
+    "luvalave branch": "luvalave",
+    "luva lave branch": "luvalave",
+    "goroka luvalave": "luvalave",
+    "goroka luva lave": "luvalave",
+    "ttc luvalave": "luvalave",
+    "ttc luva lave": "luvalave",
+    "ttc luvalave branch": "luvalave",
+    "ttc luva lave branch": "luvalave",
 }
 
 _NON_ALPHANUMERIC_PATTERN = re.compile(r"[^a-z0-9]+")

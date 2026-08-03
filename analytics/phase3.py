@@ -19,11 +19,12 @@ import argparse
 import json
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from apps.hr_agent.scoring import compute_performance_score
-from packages.branch_registry import canonical_branch_slug
+from packages.branch_registry import active_branch_slugs, canonical_branch_slug
 from packages.common.paths import REPO_ROOT
 from packages.record_store.naming import safe_segment
 from packages.record_store.paths import get_structured_path, get_structured_path_for_root
@@ -406,7 +407,7 @@ def build_branch_comparison(
     root: str | Path | None = None,
     branches: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Build one branch comparison payload for all available branches on a date."""
+    """Build one comparison payload for all registry branches active on a date."""
 
     iso_date = _validate_iso_date(report_date)
     branch_list = sorted({_canonical_branch(branch) for branch in (branches or _available_branches(iso_date, root=root))})
@@ -448,6 +449,7 @@ def build_branch_comparison(
                 "operational_score": operational_score,
                 "flag_count": len(payload.get("operational_flags", [])),
                 "warning_count": len(payload.get("warnings", [])),
+                "data_available": any((payload.get("sources") or {}).values()),
                 "source_records": payload.get("source_records", {}),
             }
         )
@@ -765,6 +767,7 @@ def _rank_scorecards(scorecards: Sequence[Mapping[str, Any]], metric_name: str) 
     ranked = sorted(
         scorecards,
         key=lambda entry: (
+            not bool(entry.get("data_available")),
             entry.get(metric_name) is None,
             -(float(entry[metric_name]) if entry.get(metric_name) is not None else 0.0),
             entry["branch"],
@@ -781,21 +784,12 @@ def _rank_scorecards(scorecards: Sequence[Mapping[str, Any]], metric_name: str) 
 
 
 def _available_branches(report_date: str, *, root: str | Path | None = None) -> set[str]:
-    structured_root = _root_path(root) / "records" / "structured"
-    branches: set[str] = set()
-    for signal_type in ("sales_income", "hr_performance"):
-        signal_dir = structured_root / signal_type
-        if not signal_dir.exists():
-            continue
-        for branch_dir in signal_dir.iterdir():
-            if not branch_dir.is_dir():
-                continue
-            if (branch_dir / f"{report_date}.json").exists():
-                try:
-                    branches.add(_canonical_branch(branch_dir.name))
-                except ValueError:
-                    continue
-    return branches
+    return set(
+        active_branch_slugs(
+            date.fromisoformat(report_date),
+            root=_root_path(root),
+        )
+    )
 
 
 def _operational_score(flags: Any) -> int:

@@ -49,6 +49,28 @@ def test_variable_formatting_collapses_whitespace_and_formats_full_sales(
     )
 
 
+def test_morning_brief_only_expects_new_branch_from_active_from(tmp_path: Path) -> None:
+    _seed_fixture(tmp_path)
+    (tmp_path / "config" / "branches.yaml").write_text(
+        "branches:\n"
+        "  - slug: waigani\n"
+        "  - slug: bena_road\n"
+        "  - slug: lae_malaita\n"
+        "  - slug: lae_5th_street\n"
+        "  - slug: luvalave\n"
+        "    name: LuvaLave\n"
+        "    active_from: 2026-07-26\n",
+        encoding="utf-8",
+    )
+
+    before = morning_brief.compute_brief(REPORT_DATE - timedelta(days=1), root=tmp_path)
+    on_date = morning_brief.compute_brief(REPORT_DATE, root=tmp_path)
+
+    assert before.completeness == "4/4 branches complete"
+    assert on_date.completeness == "4/5 branches complete"
+    assert on_date.sales_and_trend == "K340 partial (7-day avg unavailable)"
+
+
 def test_template_payload_has_five_ordered_body_parameters() -> None:
     variables = ("date", "sales", "priority", "watch", "complete")
 
@@ -188,6 +210,14 @@ def test_live_run_posts_each_recipient_and_returns_nonzero_on_failure(
 def _seed_fixture(root: Path, *, missing_current_branch: str | None = None) -> None:
     owner_path = root / "config" / "branch_owners.yaml"
     owner_path.parent.mkdir(parents=True, exist_ok=True)
+    (owner_path.parent / "branches.yaml").write_text(
+        "branches:\n"
+        "  - slug: waigani\n"
+        "  - slug: bena_road\n"
+        "  - slug: lae_malaita\n"
+        "  - slug: lae_5th_street\n",
+        encoding="utf-8",
+    )
     owner_path.write_text(
         "branch_owners:\n"
         '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'

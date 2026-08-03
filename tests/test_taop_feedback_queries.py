@@ -145,6 +145,17 @@ def test_attendance_status_query_logs_found_and_missing_branches(tmp_path: Path,
 
 
 def _write_record(root: Path, signal_type: str, branch: str, report_date: str) -> None:
+    config = root / "config" / "branches.yaml"
+    if not config.exists():
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "branches:\n"
+            "  - slug: waigani\n"
+            "  - slug: lae_5th_street\n"
+            "  - slug: lae_malaita\n"
+            "  - slug: bena_road\n",
+            encoding="utf-8",
+        )
     path = root / "records" / "structured" / signal_type / branch / f"{report_date}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"branch": branch, "report_date": report_date}, indent=2) + "\n", encoding="utf-8")

@@ -323,6 +323,7 @@ def test_branch_scoreboard_sums_saturday_to_report_date_and_flags_missing_day(tm
 
 
 def test_enterprise_scoreboard_sums_all_branches(tmp_path: Path) -> None:
+    _write_owner_config(tmp_path)
     selected = date(2026, 3, 4)
     branch_sales = {
         "waigani": 100.0,
@@ -598,6 +599,14 @@ def _write_attendance(root: Path, *, branch: str, report_date: str, statuses: li
 def _write_owner_config(root: Path) -> None:
     path = root / "config" / "branch_owners.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
+    (path.parent / "branches.yaml").write_text(
+        "branches:\n"
+        "  - slug: waigani\n"
+        "  - slug: bena_road\n"
+        "  - slug: lae_malaita\n"
+        "  - slug: lae_5th_street\n",
+        encoding="utf-8",
+    )
     path.write_text(
         "branch_owners:\n"
         '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'
