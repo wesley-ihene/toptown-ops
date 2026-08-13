@@ -1,0 +1,14 @@
+[Unit]
+Description=TAOP Bale Control (toptown-ops module)
+After=network.target
+
+[Service]
+User=clawadmin
+WorkingDirectory=/home/clawadmin/.openclaw/workspace/toptown-ops/apps/taop-bale-control
+EnvironmentFile=/home/clawadmin/.openclaw/workspace/toptown-ops/apps/taop-bale-control/.env
+ExecStart=/usr/bin/env node .output/server/index.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

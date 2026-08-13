@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-background: #0c0e12;
+  --color-foreground: #e8eaef;
+  --color-card: #141820;
+  --color-card-foreground: #e8eaef;
+  --color-popover: #141820;
+  --color-popover-foreground: #e8eaef;
+  --color-primary: #5eead4;
+  --color-primary-foreground: #042f2e;
+  --color-secondary: #1c2230;
+  --color-secondary-foreground: #c8ceda;
+  --color-muted: #1a1f2a;
+  --color-muted-foreground: #8b93a7;
+  --color-accent: #1e2636;
+  --color-accent-foreground: #e8eaef;
+  --color-destructive: #f07178;
+  --color-destructive-foreground: #1a0a0a;
+  --color-border: #2a3142;
+  --color-input: #2a3142;
+  --color-ring: #5eead4;
+  --color-success: #6ee7b7;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-info: #7dd3fc;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    margin: 0;
+    min-height: 100dvh;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input, select, textarea {
+    font: inherit;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

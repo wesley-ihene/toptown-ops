@@ -31,11 +31,12 @@ def test_luvalave_registry_sections_owners_target_and_fresh_drop_label() -> None
     assert luvalave.display_name == "LuvaLave"
     assert luvalave.town == "Goroka"
     assert luvalave.channel_label == "[GOROKA – LUVALAVE]"
+    assert luvalave.active_from == date(2026, 8, 12)
     assert "luvalave" in MasterData(REPO_ROOT).branches()
     assert MasterData(REPO_ROOT).section_choices("luvalave") == list(STAFF_PERFORMANCE_SECTIONS)
     assert owners["branch_owners"]["luvalave"] == {
-        "supervisor": "⟪FILL IN⟫",
-        "pricing_clerk": "⟪FILL IN⟫",
+        "supervisor": "Nancy Sandeka (Acting)",
+        "pricing_clerk": "Elies Kiea",
     }
     assert targets["weekly_sales_targets"]["luvalave"] == 23833
     assert ("luvalave", "[GOROKA – LUVALAVE]") in FRESH_DROP_BRANCHES

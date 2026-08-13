@@ -12,4 +12,4 @@ branches:
     town: "Goroka"
     channel_label: "[GOROKA – LUVALAVE]"
     # Set to the first date LuvaLave files daily reports; pending branches are not expected.
-    active_from: null
+    active_from: 2026-08-12

@@ -6,3 +6,43 @@ Traceback (most recent call last):
   File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
     from packages.branch_registry import active_branch_slugs
 ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'
+Traceback (most recent call last):
+  File "/home/clawadmin/.openclaw/workspace/toptown-ops/scripts/make_notice.py", line 20, in <module>
+    from packages.branch_registry import active_branch_slugs
+ModuleNotFoundError: No module named 'packages'

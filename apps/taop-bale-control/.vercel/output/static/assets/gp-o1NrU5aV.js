@@ -1,0 +1,1 @@
+function e(e){return`K${e.toLocaleString(`en-PG`,{minimumFractionDigits:2,maximumFractionDigits:2})}`}export{e as t};
