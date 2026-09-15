@@ -1,6 +1,6 @@
 branch_owners:
   waigani:        { supervisor: "Francis Ano",   pricing_clerk: "Moviyo Alex" }
-  bena_road:      { supervisor: "Lisah Gane",    pricing_clerk: "Elies Kiea" }
-  lae_5th_street: { supervisor: "Joycelyn Alu",  pricing_clerk: "Goinake Ihene" }
-  lae_malaita:    { supervisor: "Renate Norman", pricing_clerk: "Kerry Iki" }
+  bena_road:      { supervisor: "Lisah Gane",    pricing_clerk: "[NAME]" }
+  lae_5th_street: { supervisor: "Joycelyn Alu",  pricing_clerk: "Rhoda Frank" }
+  lae_malaita:    { supervisor: "Renate Norman", pricing_clerk: "Goinake Ihene" }
   luvalave:        { supervisor: "Nancy Sandeka (Acting)", pricing_clerk: "Erick Tobby" }
