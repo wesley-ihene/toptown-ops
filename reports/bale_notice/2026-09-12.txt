@@ -1,0 +1,45 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa | Army Mix | Cotton Shopping Bags
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Reflectors | Ladies Trousers Jeans
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | Reflectors
+
+[LAE – 5TH STREET SHOP]
+📦 BUMSHICTN | Men Shorts
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-12  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               4     1108     6,673.00   55.09
+Goroka – Bena Road          4      653     4,875.00   35.52
+Goroka – Luvalave           3      298     8,636.00   76.84
+Lae – Malaita Street        6      882     7,419.00   39.68
+Lae – 5Th Street            2      417     2,108.00   16.98
+TOTAL                      19     3358    29,711.00   51.65
+
+Gross profit: K15,345.52 on K29,711.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – 5Th Street #03 BUMSHICTN — 12.10% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 LWS SUPA — 20.19% (below the 25% floor)
+  REVIEW     Goroka – Luvalave #01 BUWTROJN — 88.81% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #1 BUREFLEC — 55.56% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #05 BUREFLEC — 66.91% (check pricing is fair)
+  REVIEW     Pom – Waigani #02 ARMYMIX40 — 65.81% (check pricing is fair)
+  REVIEW     Pom – Waigani #03 SHOPBAGCOTTON40 — 89.25% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUMSHICTN
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

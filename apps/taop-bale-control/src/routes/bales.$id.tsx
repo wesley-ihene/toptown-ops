@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Copy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PageHelp, RECHECK_STEPS, RECHECK_WARNING } from "@/components/taop/page-help";
 import { AppShell } from "@/components/taop/app-shell";
 import { AuthGate } from "@/components/taop/auth-gate";
 import { DecisionBadge, GpBadge, StatusBadge } from "@/components/taop/status-badge";
@@ -203,6 +204,14 @@ function BaleDetailBody() {
           ))}
         </CardContent>
       </Card>
+
+      {data.canRecheck && (
+        <PageHelp
+          title="How to recheck this bale"
+          steps={RECHECK_STEPS}
+          warning={RECHECK_WARNING}
+        />
+      )}
 
       {data.canRecheck && bale.status === "hold" && (
         <RecheckForm

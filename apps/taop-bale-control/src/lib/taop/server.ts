@@ -11,6 +11,7 @@ import {
 } from "./gp";
 import {
   canApprove,
+  canSeeAllBranches,
   canManageInvoices,
   canManageRules,
   canManageUsers,
@@ -32,6 +33,7 @@ type ProfileRow = {
   email: string;
   display_name: string;
   role: Role;
+  branch: string | null;
   active: boolean;
 };
 
@@ -41,6 +43,7 @@ function mapProfile(r: ProfileRow): AppProfile {
     email: r.email,
     displayName: r.display_name,
     role: r.role,
+    branch: r.branch ?? null,
     active: r.active,
   };
 }
@@ -48,7 +51,7 @@ function mapProfile(r: ProfileRow): AppProfile {
 async function requireProfile(userId: string): Promise<AppProfile> {
   const sql = await getSql();
   const rows = await sql<ProfileRow>`
-    select user_id, email, display_name, role, active
+    select user_id, email, display_name, role, branch, active
     from app_profiles where user_id = ${userId} limit 1
   `;
   if (!rows[0] || !rows[0].active) {
@@ -1067,7 +1070,18 @@ export const listBales = createServerFn({ method: "GET" })
           order by b.process_date desc, b.id desc
         `;
 
-    return rows.map((r) => {
+    // Management direction, 18 Aug 2026: a pricing clerk or supervisor sees
+    // only the shop they are assigned to; manager, accounts, procurement and
+    // administrator see all five. Filtered here rather than in SQL so there is
+    // one query shape to reason about — the list is in the hundreds of rows.
+    // A blank branch still means every shop, so an unassigned account is never
+    // shown an empty screen with no explanation.
+    const visible =
+      canSeeAllBranches(me.role) || !me.branch
+        ? rows
+        : rows.filter((r) => (r.branch as string) === me.branch);
+
+    return visible.map((r) => {
       const base = {
         id: r.id as number,
         baleNumber: r.bale_number as string,

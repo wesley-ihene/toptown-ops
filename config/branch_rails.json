@@ -1,0 +1,42 @@
+{
+  "lae_5th_street": {
+    "staging_rail": null,
+    "clearance_rail": null,
+    "clearance_note": "No Special Price Rail — limited floor space. K1 stock is packed and transferred to Lae Malaita for sale on their Special rail.",
+    "source": "Joycelyn Alu, Supervisor, 8 September 2026",
+    "rails": [
+      { "no": 1,  "key": "shoes_sandals",       "code": "SHOE",    "label": "Shoes & Sandals",                   "items": "Shoes, sandals",                                  "owner": "" },
+      { "no": 2,  "key": "kids_girls_hanger",   "code": "KGHG",    "label": "Kids Girls (Hanger)",               "items": "Girls dress, jumpsuit, baby shirts, overall",      "owner": "" },
+      { "no": 3,  "key": "kids_girls_clip",     "code": "KGCL",    "label": "Kids Girls (Clip)",                 "items": "Girls tracksuits, girls long jeans, girls skirts", "owner": "" },
+      { "no": 4,  "key": "kids_boys_hanger",    "code": "KBHG",    "label": "Kids Boys (Hanger)",                "items": "Boys t-shirts, kids t-shirts, kids hooded",        "owner": "" },
+      { "no": 5,  "key": "kids_boys_clip",      "code": "KBCL",    "label": "Kids Boys (Clip)",                  "items": "Boys shorts, boys long jeans, boys cotton pants",  "owner": "" },
+      { "no": 6,  "key": "socks",               "code": "SOCK",    "label": "Socks",                             "items": "",                                                "owner": "" },
+      { "no": 7,  "key": "belts",               "code": "BELT",    "label": "Belts",                             "items": "",                                                "owner": "" },
+      { "no": 8,  "key": "soft_toys",           "code": "STOY",    "label": "Soft Toys",                         "items": "",                                                "owner": "" },
+      { "no": 9,  "key": "handbags",            "code": "HBAG",    "label": "Handbags",                          "items": "",                                                "owner": "" },
+      { "no": 10, "key": "beddings",            "code": "BEDD",    "label": "Beddings",                          "items": "",                                                "owner": "" },
+      { "no": 11, "key": "towels",              "code": "TOWL",    "label": "Towels",                            "items": "",                                                "owner": "" },
+      { "no": 12, "key": "hhr",                 "code": "HHR",     "label": "Household Rummage",                 "items": "Loose small household items — not garments",       "owner": "" },
+      { "no": 13, "key": "mens_cotton_pants",   "code": "MCTP",    "label": "Men's Cotton Pants",                "items": "",                                                "owner": "" },
+      { "no": 14, "key": "mens_shorts",         "code": "MSHT",    "label": "Men's Shorts",                      "items": "",                                                "owner": "" },
+      { "no": 15, "key": "reflectors",          "code": "RFLC",    "label": "Reflectors",                        "items": "",                                                "owner": "" },
+      { "no": 16, "key": "camouflage_army",     "code": "CAMA",    "label": "Camouflage / Army",                 "items": "Camouflage and army mix",                          "owner": "" },
+      { "no": 17, "key": "jackets",             "code": "MJKT",    "label": "Jackets",                           "items": "",                                                "owner": "" },
+      { "no": 18, "key": "mens_jeans_pants",    "code": "MJNP",    "label": "Men's Jeans Pants",                 "items": "",                                                "owner": "" },
+      { "no": 19, "key": "mens_tshirts",        "code": "MTSH",    "label": "Men's T-Shirts",                    "items": "",                                                "owner": "" },
+      { "no": 20, "key": "mens_collar_shirts",  "code": "MCSH",    "label": "Men's Collar Shirts",               "items": "",                                                "owner": "" },
+      { "no": 21, "key": "mens_cotton_flannel", "code": "MCTSH",   "label": "Men's Cotton & Flannel Shirts",     "items": "Cotton shirts, flannel shirts",                    "owner": "" },
+      { "no": 22, "key": "ladies_jeans",        "code": "LJNS",    "label": "Ladies Jeans",                      "items": "Colour jeans",                                     "owner": "" },
+      { "no": 23, "key": "ladies_capri",        "code": "LCAP",    "label": "Ladies Capri",                      "items": "Cotton capri pants",                               "owner": "" },
+      { "no": 24, "key": "ladies_shorts",       "code": "LSHR",    "label": "Ladies Shorts",                     "items": "Cut stylish (cut jean shorts), cotton shorts",      "owner": "" },
+      { "no": 25, "key": "ladies_skirts",       "code": "LSKT",    "label": "Ladies Skirts",                     "items": "Mini skirt, long skirt",                           "owner": "" },
+      { "no": 26, "key": "ladies_dresses",      "code": "LDRS",    "label": "Ladies Dresses",                    "items": "Long dress",                                       "owner": "" },
+      { "no": 27, "key": "ladies_mini_dress",   "code": "LMDR",    "label": "Ladies Mini Dress",                 "items": "",                                                "owner": "" },
+      { "no": 28, "key": "ladies_underwear",    "code": "LUND",    "label": "Ladies Underwear",                  "items": "",                                                "owner": "" },
+      { "no": 29, "key": "ladies_tops",         "code": "LTOP",    "label": "Ladies Tops & T-Shirts",            "items": "Tops and t-shirts counted as one category",        "owner": "" },
+      { "no": 30, "key": "ladies_silk_ls",      "code": "LSLK_LS", "label": "Ladies Silk Blouse — Long Sleeve",  "items": "", "protected": true, "owner": "" },
+      { "no": 31, "key": "ladies_silk_ss",      "code": "LSLK_SS", "label": "Ladies Silk Blouse — Short Sleeve", "items": "", "protected": true, "owner": "" },
+      { "no": 32, "key": "swimming_costume",    "code": "SWIM",    "label": "Swimming Costume",                  "items": "",                                                "owner": "" }
+    ]
+  }
+}

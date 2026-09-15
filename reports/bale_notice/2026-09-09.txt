@@ -1,0 +1,40 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 CTSH40 | M6PKP | Ladies Wear Supa
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Ladies Trousers Jeans
+
+[LAE – MALAITA STREET SHOP]
+📦 CHILDSUMMER40 | Mix Clothing UCL New Quality | BUTOW
+
+[LAE – 5TH STREET SHOP]
+📦 CHILDSUMMER40
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-09  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               5     1267    10,858.00   33.23
+Goroka – Bena Road          4      574     4,440.00   30.78
+Lae – Malaita Street        8     1358     9,541.00   29.78
+Lae – 5Th Street            1      371       877.00   31.58
+TOTAL                      18     3570    25,716.00   31.47
+
+Gross profit: K8,092.73 on K25,716.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – Malaita Street #02 BUMIX45 — 24.46% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #07 BUTOW — 24.19% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #08 CHILDSUMMER40 — 21.05% (below the 25% floor)
+  FAILURE    Pom – Waigani #03 LWS SUPA — 23.49% (below the 25% floor)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUTOW
+  CHILDSUMMER40
+  CTSH40
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

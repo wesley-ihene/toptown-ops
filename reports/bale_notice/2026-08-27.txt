@@ -1,0 +1,42 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | Men T-Shirt Round Neck
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck | Kids Summer Wear | BUTOW
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-27  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               2      521     3,001.00   23.36
+Goroka – Bena Road          2      316     2,273.00   31.03
+Goroka – Luvalave           2      319     2,390.00   35.15
+Lae – Malaita Street        3      486     3,460.00   48.55
+Lae – 5Th Street            3      573     2,768.00   37.50
+TOTAL                      12     2215    13,892.00   35.74
+
+Gross profit: K4,964.39 on K13,892.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – 5Th Street #02 BUTOW — 23.37% (below the 25% floor)
+  FAILURE    Pom – Waigani #07 LWS SUPA — 20.69% (below the 25% floor)
+  REVIEW     Lae – 5Th Street #03 MENTSHIRTRN40 — 63.89% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #02 MENTSHIRTRN40 — 77.95% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUTOW
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

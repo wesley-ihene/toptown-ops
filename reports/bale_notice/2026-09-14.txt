@@ -1,0 +1,36 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[GOROKA – LUVALAVE SHOP]
+📦 BLANKET40 | PILLOWCASE40
+
+[LAE – MALAITA STREET SHOP]
+📦 MENSCARGO40 | CHILDPANTS40 | Men Shorts | CHILDSUMMER40
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-14  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Goroka – Luvalave           2      299     1,234.00   51.38
+Lae – Malaita Street        4      689     3,342.00   34.17
+Lae – 5Th Street            1      182       400.00   42.50
+TOTAL                       7     1170     4,976.00   39.11
+
+Gross profit: K1,946.00 on K4,976.00 of sales
+
+NEEDS ATTENTION
+  CRITICAL   Lae – Malaita Street #04 CHILDSUMMER40 — -0.62% (sold below cost)
+  REVIEW     Goroka – Luvalave #02 PILLOWCASE40 — 69.60% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BLANKET40
+  CHILDPANTS40
+  CHILDSUMMER40
+  MENSCARGO40
+  PILLOWCASE40
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

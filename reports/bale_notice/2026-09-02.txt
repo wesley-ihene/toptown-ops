@@ -1,0 +1,41 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Men Shorts XL
+
+[GOROKA – BENA ROAD]
+📦 MENSHORTSORIG40 | Mix Clothing UCL New Quality
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | Army Mix | Reflectors | BUBED
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-02  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               1      111     1,780.00   81.57
+Goroka – Bena Road          3      459     3,274.00   29.42
+Lae – Malaita Street        5      570     5,152.00   26.24
+Lae – 5Th Street            1      208       641.00   64.12
+TOTAL                      10     1348    10,847.00   38.52
+
+Gross profit: K4,178.13 on K10,847.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Bena Road #02 BUMIX45 — 23.19% (below the 25% floor)
+  FAILURE    Goroka – Bena Road #04 BUMIX45 — 24.94% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #03 BUWARMY — 10.31% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #05 BUBED — 22.16% (below the 25% floor)
+  REVIEW     Lae – 5Th Street #01 MENTSHIRTRN40 — 64.12% (check pricing is fair)
+  REVIEW     Pom – Waigani #01 MENSHORTSXL40 — 81.57% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUBED
+  MENSHORTSORIG40
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

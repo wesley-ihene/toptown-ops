@@ -1,0 +1,45 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Army Mix | MTSH
+
+[GOROKA – BENA ROAD]
+📦 Reflectors | BUMSHICTN | Mix Clothing UCL New Quality | Kids Summer Wear | Army Mix
+
+[GOROKA – LUVALAVE SHOP]
+📦 Army Mix | Kids Summer Wear | BUMSHICTN
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | Army Mix
+
+[LAE – 5TH STREET SHOP]
+📦 Mix Clothing UCL New Quality | Reflectors
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-03  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               2      320     4,249.00   46.06
+Goroka – Bena Road          5      945     7,598.00   47.16
+Goroka – Luvalave           3      700     4,516.00   42.00
+Lae – Malaita Street        9     1363    11,001.00   34.55
+Lae – 5Th Street            7     1028     8,334.00   37.01
+TOTAL                      26     4356    35,698.00   40.12
+
+Gross profit: K14,321.83 on K35,698.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Luvalave #01 BUWARMY — 18.64% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #02 BUWARMY — 24.81% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #01 BUREFLEC — 63.49% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #03 KIDSSUMMER40 — 66.70% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #02 KIDSSUMMER40 — 70.73% (check pricing is fair)
+  REVIEW     Pom – Waigani #01 ARMYMIX40 — 70.18% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUMSHICTN
+  MTSH
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

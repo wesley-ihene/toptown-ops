@@ -1,0 +1,47 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 MM200
+
+[GOROKA – BENA ROAD]
+📦 MENSHORTSORIG40 | CHILDPANTS40 | SKIRT40 | BLANKET40
+
+[LAE – MALAITA STREET SHOP]
+📦 MENSSHOES40 | MENSCARGO40 | SLIPPERS40 | Men Shorts | CHILDPANTS40
+
+[LAE – 5TH STREET SHOP]
+📦 Kids Summer Wear | MENSCARGO40
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-13  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               1     1137     9,564.00   30.99
+Goroka – Bena Road          4      418     4,119.00   51.94
+Lae – Malaita Street        5      449     3,303.00   39.75
+Lae – 5Th Street            2      380     1,655.00   45.62
+TOTAL                      12     2384    18,641.00   38.47
+
+Gross profit: K7,171.34 on K18,641.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – Malaita Street #02 SLIPPERS40 — 3.77% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #05 CHILDPANTS40 — 11.66% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #03 SKIRT40 — 75.06% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #01 KIDSSUMMER40 — 61.54% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #01 MENSSHOES40 — 55.41% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #04 MENSHORTS40 — 54.08% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BLANKET40
+  CHILDPANTS40
+  MENSCARGO40
+  MENSHORTSORIG40
+  MENSSHOES40
+  MM200
+  SKIRT40
+  SLIPPERS40
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

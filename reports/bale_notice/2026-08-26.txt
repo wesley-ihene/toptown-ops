@@ -1,0 +1,53 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Men Shorts XL | Army Mix | Men Cotton Shirt XL | M6PKP | LSHT | MWSH | Girls Dresses | SPORTSBRA40
+
+[GOROKA – BENA ROAD]
+📦 Summer Mix | Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – 5TH STREET SHOP]
+📦 Reflectors | Flannel Shirts | BUMTROJN | Men Shirts
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-26  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani              10     1690    17,688.00   53.92
+Goroka – Bena Road          4      634     4,117.00   35.20
+Goroka – Luvalave           1      157     1,053.00   26.40
+Lae – Malaita Street        5      768     5,872.00   34.01
+Lae – 5Th Street            4      580     5,599.00   27.67
+TOTAL                      24     3829    34,329.00   43.14
+
+Gross profit: K14,810.85 on K34,329.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Bena Road #04 BUMIX45 — 21.45% (below the 25% floor)
+  FAILURE    Lae – 5Th Street #03 BUMTROJN — 23.15% (below the 25% floor)
+  FAILURE    Pom – Waigani #02 LSHT — 6.52% (below the 25% floor)
+  FAILURE    Pom – Waigani #03 MWSH — 13.16% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #01 SUMMERMIX40 — 60.06% (check pricing is fair)
+  REVIEW     Pom – Waigani #01 MENSHORTSXL40 — 79.40% (check pricing is fair)
+  REVIEW     Pom – Waigani #04 ARMYMIX40 — 64.93% (check pricing is fair)
+  REVIEW     Pom – Waigani #05 MENCOTSHIRTXL40 — 72.11% (check pricing is fair)
+  REVIEW     Pom – Waigani #07 MENSHORTSXL40 — 79.75% (check pricing is fair)
+  REVIEW     Pom – Waigani #08 GIRLDRESS40 — 54.57% (check pricing is fair)
+  REVIEW     Pom – Waigani #09 MENSHORTSXL40 — 80.94% (check pricing is fair)
+  REVIEW     Pom – Waigani #10 SPORTSBRA40 — 76.95% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUMTROJN
+  LSHT
+  MWSH
+  SPORTSBRA40
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

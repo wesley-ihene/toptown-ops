@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PageHelp, STOCK_STEPS, STOCK_WARNING } from "@/components/taop/page-help";
 import { AppShell } from "@/components/taop/app-shell";
 import { AuthGate } from "@/components/taop/auth-gate";
 import { Button } from "@/components/ui/button";
@@ -100,6 +101,8 @@ function StockBody() {
           the cost of the bales that moved.
         </p>
       </div>
+
+      <PageHelp steps={STOCK_STEPS} warning={STOCK_WARNING} />
 
       {!allowed && (
         <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">

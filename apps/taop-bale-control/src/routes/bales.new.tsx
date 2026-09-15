@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PageHelp, PROCESS_BALE_STEPS, PROCESS_BALE_WARNING } from "@/components/taop/page-help";
 import { AppShell } from "@/components/taop/app-shell";
 import { AuthGate } from "@/components/taop/auth-gate";
 import { DecisionBadge, GpBadge } from "@/components/taop/status-badge";
@@ -184,6 +185,8 @@ function BaleNewBody() {
           Link every bale to a specific invoice cost. System auto-holds below-target GP for recheck.
         </p>
       </div>
+
+      <PageHelp steps={PROCESS_BALE_STEPS} warning={PROCESS_BALE_WARNING} />
 
       <Card>
         <CardHeader>

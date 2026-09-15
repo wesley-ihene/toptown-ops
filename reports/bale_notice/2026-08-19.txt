@@ -1,0 +1,53 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa | M6PKP | OSH | SILKNIGHTDRESSCR30 | WORKWEAR | MCSH
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Men Shorts | Kids Summer Wear | Men T-Shirt Round Neck | Men Shirts
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – MALAITA STREET SHOP]
+📦 BUKRUML | BUMSHICTN | BUMTROJN | Collar Shirts | Army Mix
+
+[LAE – 5TH STREET SHOP]
+📦 Men Shorts | Jackets | Mix Clothing UCL New Quality | Men Shirts | Collar Shirts | Flannel Shirts
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-19  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               8     1383    16,308.00   20.97
+Goroka – Bena Road          6     1115     6,695.00   46.51
+Goroka – Luvalave           2      297     2,325.00   33.33
+Lae – Malaita Street        5     1202     9,280.00   33.94
+Lae – 5Th Street            7     1124     7,437.00   36.26
+TOTAL                      28     5121    42,045.00   31.29
+
+Gross profit: K13,156.12 on K42,045.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Bena Road #01 BUMSHITC — 11.30% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #01 BUKRUML — 19.87% (below the 25% floor)
+  FAILURE    Pom – Waigani #02 MCSH — 6.93% (below the 25% floor)
+  FAILURE    Pom – Waigani #03 OSH — 17.51% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 WORKWEAR — 17.92% (below the 25% floor)
+  FAILURE    Pom – Waigani #06 OSH — 20.81% (below the 25% floor)
+  FAILURE    Pom – Waigani #07 OSH — 0.06% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #03 MENSHORTS40 — 70.78% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #04 KIDSSUMMER40 — 66.63% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #04 MENTSHIRTRN40 — 63.26% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #04 COLLARSHIRT40 — 63.89% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUKRUML
+  BUMSHICTN
+  BUMTROJN
+  SILKNIGHTDRESSCR30
+  WORKWEAR
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

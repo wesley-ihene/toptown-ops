@@ -1,0 +1,53 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa | OSH | M6PKP | Army Mix | Soft Toys
+
+[GOROKA – BENA ROAD]
+📦 Kids Summer Wear | Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Men T-Shirt Round Neck | Flannel Shirts
+
+[LAE – MALAITA STREET SHOP]
+📦 Men T-Shirt Round Neck | Flannel Shirts | Reflectors | Kids Summer Wear | Jackets
+
+[LAE – 5TH STREET SHOP]
+📦 Canvas Shoes | Mix Clothing UCL New Quality | BUTOW | Flannel Shirts | Reflectors
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-22  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               8     1356    13,659.00   28.94
+Goroka – Bena Road          4      785     4,580.00   41.92
+Goroka – Luvalave           2      321     2,118.00   70.25
+Lae – Malaita Street        5      827     5,169.00   57.83
+Lae – 5Th Street            7      887     7,943.00   35.48
+TOTAL                      26     4176    33,469.00   39.34
+
+Gross profit: K13,167.78 on K33,469.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Bena Road #03 BUMIX45 — 22.37% (below the 25% floor)
+  FAILURE    Lae – 5Th Street #04 BUTOW — 14.41% (below the 25% floor)
+  FAILURE    Pom – Waigani #03 OSH — 13.42% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 OSH — 7.41% (below the 25% floor)
+  FAILURE    Pom – Waigani #09 LWS SUPA — 20.96% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #02 KIDSSUMMER40 — 71.96% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #01 MENTSHIRTRN40 — 71.85% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #02 FLANNELSHIRT40 — 69.25% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #07 BUREFLEC — 54.09% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #01 MENTSHIRTRN40 — 56.36% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #03 FLANNELSHIRT40 — 67.35% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #05 KIDSSUMMER40 — 67.39% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #06 BUMJAC55 — 50.83% (check pricing is fair)
+  REVIEW     Pom – Waigani #08 ARMYMIX40 — 70.34% (check pricing is fair)
+  REVIEW     Pom – Waigani #10 SOFTTOYSCR10 — 68.16% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUTOW
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

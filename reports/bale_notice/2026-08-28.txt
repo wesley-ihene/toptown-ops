@@ -1,0 +1,46 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 M6PKP | Ladies Wear Supa | WORKWEAR
+
+[GOROKA – BENA ROAD]
+📦 Army Mix | Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality | Reflectors
+
+[LAE – MALAITA STREET SHOP]
+📦 Flannel Shirts | Men T-Shirt Round Neck | Kids Summer Wear | Mix Clothing UCL New Quality
+
+[LAE – 5TH STREET SHOP]
+📦 Flannel Shirts | Kids Summer Wear | Men T-Shirt Round Neck
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-28  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               7     1499    13,545.00   29.49
+Goroka – Bena Road          6      923     7,720.00   36.42
+Goroka – Luvalave           2      244     2,256.00   39.05
+Lae – Malaita Street        8     1459     8,171.00   47.86
+Lae – 5Th Street            3      704     1,843.00   49.54
+TOTAL                      26     4829    33,535.00   37.31
+
+Gross profit: K12,511.73 on K33,535.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Pom – Waigani #01 LWS SUPA — 18.09% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 LWS SUPA — 23.33% (below the 25% floor)
+  REVIEW     Lae – 5Th Street #02 KIDSSUMMER40 — 54.82% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #03 MENTSHIRTRN40 — 61.73% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #01 FLANNELSHIRT40 — 55.36% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #02 MENTSHIRTRN40 — 77.05% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #03 KIDSSUMMER40 — 66.02% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #04 MENTSHIRTRN40 — 70.17% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  WORKWEAR
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

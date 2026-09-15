@@ -1,0 +1,52 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 M6PKP | Cotton Shopping Bags | WORKWEAR | Ladies Wear Supa | OSH | CM45
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Army Mix | Flannel Shirts | Ladies Trousers Jeans
+
+[GOROKA – LUVALAVE SHOP]
+📦 Kids Summer Wear
+
+[LAE – MALAITA STREET SHOP]
+📦 BUMTROJN | BUTOW | BUKLIGHT#2 | BUSOX
+
+[LAE – 5TH STREET SHOP]
+📦 Army Mix | BUMTROJN | Mix Clothing UCL New Quality | Men Shirts | LDTEREGAL | Ladies Trousers Jeans
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-21  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               9     2050    20,903.00   35.39
+Goroka – Bena Road          7     1051     7,941.00   33.31
+Goroka – Luvalave           1      348       839.00   64.24
+Lae – Malaita Street        4     1619     8,404.00   46.45
+Lae – 5Th Street            6     1009     8,315.00   27.97
+TOTAL                      27     6077    46,402.00   36.23
+
+Gross profit: K16,811.90 on K46,402.00 of sales
+
+NEEDS ATTENTION
+  CRITICAL   Goroka – Bena Road #06 BUWTROJN — -3.40% (sold below cost)
+  CRITICAL   Lae – 5Th Street #03 LDTEREGAL — -103.51% (sold below cost)
+  FAILURE    Lae – 5Th Street #03 BUMTROJN — 22.37% (below the 25% floor)
+  FAILURE    Pom – Waigani #01 OSH — 4.31% (below the 25% floor)
+  FAILURE    Pom – Waigani #06 OSH — 24.31% (below the 25% floor)
+  REVIEW     Goroka – Luvalave #01 KIDSSUMMER40 — 64.24% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #03 BUSOX — 76.45% (check pricing is fair)
+  REVIEW     Pom – Waigani #03 SHOPBAGCOTTON40 — 86.77% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUKLIGHT#2
+  BUMTROJN
+  BUSOX
+  BUTOW
+  CM45
+  LDTEREGAL
+  WORKWEAR
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

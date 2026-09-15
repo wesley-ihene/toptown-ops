@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PageHelp, INVOICE_STEPS, INVOICE_WARNING } from "@/components/taop/page-help";
 import { AppShell } from "@/components/taop/app-shell";
 import { AuthGate } from "@/components/taop/auth-gate";
 import { Button } from "@/components/ui/button";
@@ -297,6 +298,8 @@ function InvoiceNewBody() {
           775 ÷ 45 = 17.2222. Check the cost-per-bale figure shown under each line before saving.
         </p>
       </div>
+
+      <PageHelp steps={INVOICE_STEPS} warning={INVOICE_WARNING} />
 
       <Card>
         <CardHeader>

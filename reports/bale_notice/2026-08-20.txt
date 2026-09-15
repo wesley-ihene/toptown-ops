@@ -1,0 +1,47 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa | OSH | M6PKP | CM45 | WORKWEAR | Men Cotton Shirt XL
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Men Shorts | Summer Mix
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – MALAITA STREET SHOP]
+📦 Jackets | BUBED | Reflectors
+
+[LAE – 5TH STREET SHOP]
+📦 Army Mix | Mix Clothing UCL New Quality
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-20  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani              11     2400    23,297.00   31.63
+Goroka – Bena Road          5      765     5,544.00   43.76
+Goroka – Luvalave           1      163     1,161.00   33.25
+Lae – Malaita Street        3      236     3,280.00   42.07
+Lae – 5Th Street            2      288     2,774.00   36.01
+TOTAL                      22     3852    36,056.00   34.84
+
+Gross profit: K12,560.17 on K36,056.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – Malaita Street #02 BUBED — 15.69% (below the 25% floor)
+  FAILURE    Pom – Waigani #01 OSH — 24.11% (below the 25% floor)
+  FAILURE    Pom – Waigani #01 OSH — 8.26% (below the 25% floor)
+  FAILURE    Pom – Waigani #04 CM45 — 6.69% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #02 MENSHORTS40 — 65.12% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #03 BUREFLEC — 56.62% (check pricing is fair)
+  REVIEW     Pom – Waigani #08 MENCOTSHIRTXL40 — 74.07% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUBED
+  CM45
+  WORKWEAR
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

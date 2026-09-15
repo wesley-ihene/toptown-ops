@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/taop/app-shell";
+import { PageHelp, APPROVAL_STEPS, APPROVAL_WARNING } from "@/components/taop/page-help";
 import { AuthGate } from "@/components/taop/auth-gate";
 import { DecisionBadge, GpBadge, StatusBadge } from "@/components/taop/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +46,8 @@ function ApprovalsBody() {
           Below-target bales auto-hold. Supervisor rechecks create new versions. Management approves release.
         </p>
       </div>
+
+      <PageHelp steps={APPROVAL_STEPS} warning={APPROVAL_WARNING} />
 
       <Card>
         <CardHeader>

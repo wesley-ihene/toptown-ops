@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Rail Register · TopTown Capture{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <p class="eyebrow">Physical shop-floor walking order</p>
+  <h1>Rail Register</h1>
+  <p>Read-only register. Rail keys and codes are permanent identifiers; update this register only through branch_rails.json.</p>
+</section>
+<section class="panel rail-filter">
+  <form method="get" class="filters">
+    <label>Branch
+      <select name="branch_filter">
+        <option value="">Select a branch</option>
+        {% for branch in branches %}<option value="{{ branch }}"{% if branch == selected_branch %} selected{% endif %}>{{ branch.replace('_', ' ') }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">View register</button>
+  </form>
+</section>
+{% if not selected_branch %}
+<section class="panel"><p>Select a branch to view its rail register.</p></section>
+{% elif not rail_map %}
+<section class="panel"><p>No rail map submitted for this branch</p></section>
+{% else %}
+<section class="panel">
+  <h2>{{ selected_branch.replace('_', ' ') }} · {{ rails|length }} rails</h2>
+  {% if rail_map.clearance_note %}<p class="warning-list">{{ rail_map.clearance_note }}</p>{% endif %}
+  {% if rail_map.source %}<p class="muted">Source: {{ rail_map.source }}</p>{% endif %}
+</section>
+<section class="panel table-wrap">
+  <table class="rail-register">
+    <thead><tr><th>Rail No.</th><th>Code</th><th>Label</th><th>Items on the rail</th><th>Owner</th></tr></thead>
+    <tbody>
+      {% for rail in rails %}
+      <tr>
+        <td><strong>{{ rail.no }}</strong></td>
+        <td><span class="rail-code">{{ rail.code }}</span></td>
+        <td><strong>{{ rail.label }}</strong>{% if rail.protected %}<br><span class="protected-stock">PROTECTED STOCK</span>{% endif %}</td>
+        <td>{{ rail["items"] or '—' }}</td>
+        <td>{% if rail.owner %}{{ rail.owner }}{% else %}<span class="rail-owner-unassigned">unassigned</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

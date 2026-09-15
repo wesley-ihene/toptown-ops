@@ -1,0 +1,45 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 MTSH | M6PKP | CTSH40 | MCP | Ladies Wear Supa
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | MENSHORTSORIG40 | Army Mix
+
+[GOROKA – LUVALAVE SHOP]
+📦 MENSHORTSORIG40 | Reflectors | Canvas Shoes | Men T-Shirt Round Neck | Army Mix
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | Jackets
+
+[LAE – 5TH STREET SHOP]
+📦 Mix Clothing UCL New Quality | Jackets
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-04  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               8     1857    18,693.00   32.33
+Goroka – Bena Road          5      736     6,899.00   40.18
+Goroka – Luvalave           5      654     5,536.00   42.38
+Lae – Malaita Street        6      752     6,527.00   30.67
+Lae – 5Th Street            7     1005     7,873.00   32.68
+TOTAL                      31     5004    45,528.00   34.56
+
+Gross profit: K15,736.41 on K45,528.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Goroka – Luvalave #02 BUSHOCTSTL — 4.91% (below the 25% floor)
+  FAILURE    Lae – 5Th Street #03 BUMJAC55 — 22.80% (below the 25% floor)
+  FAILURE    Lae – Malaita Street #02 BUMIX45 — 23.34% (below the 25% floor)
+  REVIEW     Goroka – Luvalave #03 MENTSHIRTRN40 — 73.29% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  CTSH40
+  MCP
+  MENSHORTSORIG40
+  MTSH
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

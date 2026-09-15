@@ -1,0 +1,40 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 MTSH | LDMIXPANTS80 | Army Mix
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Men T-Shirt Round Neck
+
+[GOROKA – LUVALAVE SHOP]
+📦 JNSCAPRICE55
+
+[LAE – 5TH STREET SHOP]
+📦 Jackets
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-08  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               3      501     6,268.00   58.20
+Goroka – Bena Road          2      356     2,092.00   50.98
+Goroka – Luvalave           1      157     1,441.00   30.60
+Lae – 5Th Street            1       88       797.00   18.44
+TOTAL                       7     1102    10,598.00   50.03
+
+Gross profit: K5,302.47 on K10,598.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – 5Th Street #01 BUMJAC55 — 18.44% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #03 MENTSHIRTRN40 — 69.35% (check pricing is fair)
+  REVIEW     Pom – Waigani #02 LDMIXPANTS80 — 84.04% (check pricing is fair)
+  REVIEW     Pom – Waigani #03 ARMYMIX40 — 67.18% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  JNSCAPRICE55
+  LDMIXPANTS80
+  MTSH
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

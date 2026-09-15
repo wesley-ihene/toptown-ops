@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+import json
 import os
 from pathlib import Path
 import secrets
@@ -424,6 +425,28 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             branches=branches,
             selected_branch=selected_branch,
             error=error,
+        )
+
+    @app.get("/admin/rails")
+    @_role_required("admin")
+    def admin_rails() -> str:
+        branches = masters.branches()
+        selected_branch = request.values.get("branch_filter", "")
+        if selected_branch and selected_branch not in branches:
+            abort(400, "Unknown branch filter.")
+        rail_maps = json.loads(
+            (Path(app.config["REPO_ROOT"]) / "config" / "branch_rails.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        rail_map = rail_maps.get(selected_branch) if selected_branch else None
+        rails = sorted(rail_map.get("rails", []), key=lambda rail: int(rail["no"])) if rail_map else []
+        return render_template(
+            "rails.html",
+            rail_map=rail_map,
+            rails=rails,
+            branches=branches,
+            selected_branch=selected_branch,
         )
 
     @app.get("/admin/leave")

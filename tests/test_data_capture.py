@@ -1353,6 +1353,62 @@ def test_staff_retention_toggle_and_non_admin_authorization(capture_app):
     assert {"staff_deactivated", "staff_reactivated"} <= actions
 
 
+def test_branch_rail_register_config_is_stable_and_complete():
+    path = Path(__file__).resolve().parents[1] / "config" / "branch_rails.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert list(payload) == ["lae_5th_street"]
+    rails = payload["lae_5th_street"]["rails"]
+    assert [rail["no"] for rail in rails] == list(range(1, 33))
+    assert len({rail["key"] for rail in rails}) == 32
+    assert len({rail["code"] for rail in rails}) == 32
+    assert all(rail["key"] and rail["code"] and rail["owner"] == "" for rail in rails)
+    assert {rail["no"] for rail in rails if rail.get("protected")} == {30, 31}
+
+
+def test_admin_rail_register_filters_and_is_read_only(capture_app):
+    root = Path(capture_app.config["REPO_ROOT"])
+    branch_config = yaml.safe_load((root / "config" / "branches.yaml").read_text(encoding="utf-8"))
+    branch_config["branches"].append({"slug": "lae_5th_street", "name": "Lae 5th Street"})
+    (root / "config" / "branches.yaml").write_text(
+        yaml.safe_dump(branch_config, sort_keys=False), encoding="utf-8"
+    )
+    source = Path(__file__).resolve().parents[1] / "config" / "branch_rails.json"
+    (root / "config" / "branch_rails.json").write_text(
+        source.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    supervisor = capture_app.test_client()
+    assert _login(supervisor).status_code == 302
+    assert supervisor.get("/admin/rails").status_code == 403
+
+    _create_admin(capture_app)
+    admin = capture_app.test_client()
+    assert _login(admin, "ops-admin", "admin-initial-pass").status_code == 302
+
+    empty = admin.get("/admin/rails")
+    assert empty.status_code == 200
+    assert b"Select a branch to view its rail register." in empty.data
+
+    missing = admin.get("/admin/rails?branch_filter=bena_road")
+    assert missing.status_code == 200
+    assert b"No rail map submitted for this branch" in missing.data
+
+    register = admin.get("/admin/rails?branch_filter=lae_5th_street")
+    assert register.status_code == 200
+    assert re.findall(rb'<td><strong>(\d+)</strong></td>', register.data) == [
+        str(number).encode() for number in range(1, 33)
+    ]
+    assert register.data.count(b'class="rail-owner-unassigned"') == 32
+    assert register.data.count(b"PROTECTED STOCK") == 2
+    assert b"Shoes, sandals" in register.data
+    assert b"built-in method items" not in register.data
+    assert b"Add" not in register.data
+    assert b"Save" not in register.data
+    assert b"Delete" not in register.data
+
+    assert admin.get("/admin/rails?branch_filter=not_a_branch").status_code == 400
+
+
 def test_sick_leave_summary_counts_month_year_certificates_and_flags(capture_app):
     store, _ = _seed_sick_leave_reports(capture_app)
     policy = load_sick_leave_policy(capture_app.config["REPO_ROOT"])

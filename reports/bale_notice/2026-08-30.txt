@@ -1,0 +1,45 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Men Shorts XL
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality
+
+[GOROKA – LUVALAVE SHOP]
+📦 Mix Clothing UCL New Quality | Flannel Shirts
+
+[LAE – MALAITA STREET SHOP]
+📦 Men T-Shirt Round Neck | LDMINI | Flannel Shirts
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck | Kids Summer Wear | Flannel Shirts
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-30  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               1       94     1,792.00   81.70
+Goroka – Bena Road          4      618     4,705.00   34.11
+Goroka – Luvalave           2      298     2,459.00   52.22
+Lae – Malaita Street        4      708     2,197.00   37.78
+Lae – 5Th Street            3      691     1,775.00   47.61
+TOTAL                      14     2409    12,928.00   46.63
+
+Gross profit: K6,028.00 on K12,928.00 of sales
+
+NEEDS ATTENTION
+  CRITICAL   Lae – Malaita Street #05 LDMINI — -25.19% (sold below cost)
+  REVIEW     Goroka – Luvalave #02 FLANNELSHIRT40 — 70.08% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #01 MENTSHIRTRN40 — 58.33% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #02 KIDSSUMMER40 — 50.98% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #01 MENTSHIRTRN40 — 57.95% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #03 MENTSHIRTRN40 — 60.14% (check pricing is fair)
+  REVIEW     Pom – Waigani #01 MENSHORTSXL40 — 81.70% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  LDMINI
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

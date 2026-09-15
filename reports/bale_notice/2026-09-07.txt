@@ -1,0 +1,33 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[GOROKA – LUVALAVE SHOP]
+📦 Men T-Shirt Round Neck
+
+[LAE – MALAITA STREET SHOP]
+📦 Reflectors
+
+[LAE – 5TH STREET SHOP]
+📦 Reflectors | BUMSHICTN
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-07  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Goroka – Luvalave           1      198       712.00   67.70
+Lae – Malaita Street        1      101     1,899.00   68.40
+Lae – 5Th Street            2      323     2,551.00   25.52
+TOTAL                       4      622     5,162.00   47.11
+
+Gross profit: K2,432.00 on K5,162.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – 5Th Street #02 BUMSHICTN — 18.55% (below the 25% floor)
+  REVIEW     Goroka – Luvalave #01 MENTSHIRTRN40 — 67.70% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #01 BUREFLEC — 68.40% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  BUMSHICTN
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

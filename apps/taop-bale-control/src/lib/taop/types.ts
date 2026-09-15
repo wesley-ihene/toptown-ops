@@ -71,8 +71,29 @@ export type AppProfile = {
   email: string;
   displayName: string;
   role: Role;
+  /** The shop this person works at. Null means every shop. */
+  branch: string | null;
   active: boolean;
 };
+
+/**
+ * Who sees every shop's bales, and who sees only their own.
+ *
+ * Management direction, 18 Aug 2026: a pricing clerk or supervisor sees only
+ * the shop they are assigned to. Anything else invites one shop copying
+ * another's prices, which defeats pricing to your own customers.
+ *
+ * A blank branch still means every shop — the same convention the Pricer
+ * dropdown uses — so an unassigned account is never left with a blank screen.
+ */
+export function canSeeAllBranches(role: Role): boolean {
+  return (
+    role === "manager" ||
+    role === "accounts" ||
+    role === "procurement" ||
+    role === "administrator"
+  );
+}
 
 export type CostFields = {
   normalPrice: number;

@@ -1,0 +1,35 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Jackets
+
+[LAE – MALAITA STREET SHOP]
+📦 Men T-Shirt Round Neck | Flannel Shirts | LDLEGGB
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck | Jackets | Kids Summer Wear
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-01  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Goroka – Bena Road          4      542     4,403.00   32.43
+Lae – Malaita Street        3      642     2,115.00   45.67
+Lae – 5Th Street            5     1036     3,987.00   58.87
+TOTAL                      12     2220    10,505.00   45.13
+
+Gross profit: K4,741.00 on K10,505.00 of sales
+
+NEEDS ATTENTION
+  REVIEW     Lae – 5Th Street #01 MENTSHIRTRN40 — 56.93% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #02 MENTSHIRTRN40 — 63.95% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #03 KIDSSUMMER40 — 62.55% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #04 MENTSHIRTRN40 — 71.95% (check pricing is fair)
+  REVIEW     Lae – Malaita Street #02 MENTSHIRTRN40 — 60.28% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  LDLEGGB
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

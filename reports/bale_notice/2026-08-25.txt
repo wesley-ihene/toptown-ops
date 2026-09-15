@@ -1,0 +1,48 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Men Shorts XL | Ladies Fashion Jeans | M6PKP | SPORTLEGCR30 | SILKNIGHTDRESSCR30 | HHRSMALL40
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Jackets
+
+[GOROKA – LUVALAVE SHOP]
+📦 Kids Summer Wear | Men Shorts | Flannel Shirts | Men Shirts | Jackets
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – 5TH STREET SHOP]
+📦 Men T-Shirt Round Neck | Mix Clothing UCL New Quality
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-08-25  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               6     1084     8,411.00   48.92
+Goroka – Bena Road          7      999     7,909.00   31.60
+Goroka – Luvalave           5      861     5,882.00   52.40
+Lae – Malaita Street        7     1103     8,476.00   36.00
+Lae – 5Th Street            3      482     2,925.00   39.15
+TOTAL                      28     4529    33,603.00   41.34
+
+Gross profit: K13,892.42 on K33,603.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Pom – Waigani #03 M6PKP — 20.76% (below the 25% floor)
+  REVIEW     Goroka – Luvalave #01 KIDSSUMMER40 — 72.83% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #02 MENSHORTS40 — 59.53% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #03 FLANNELSHIRT40 — 65.64% (check pricing is fair)
+  REVIEW     Lae – 5Th Street #07 MENTSHIRTRN40 — 66.62% (check pricing is fair)
+  REVIEW     Pom – Waigani #01 MENSHORTSXL40 — 79.99% (check pricing is fair)
+  REVIEW     Pom – Waigani #02 LDFASHJEANS40 — 69.82% (check pricing is fair)
+  REVIEW     Pom – Waigani #06 HHRSMALL40 — 81.97% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  HHRSMALL40
+  SILKNIGHTDRESSCR30
+  SPORTLEGCR30
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

@@ -1,0 +1,51 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 M6PKP | MTSH | Men Shorts XL | LSHT | Ladies Wear Supa | CTSH40
+
+[GOROKA – BENA ROAD]
+📦 Flannel Shirts | Mix Clothing UCL New Quality | Men Shorts | Kids Summer Wear
+
+[GOROKA – LUVALAVE SHOP]
+📦 Jackets | MENSHORTSORIG40 | Men T-Shirt Round Neck | JNSCAPRICE55
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality
+
+[LAE – 5TH STREET SHOP]
+📦 Mix Clothing UCL New Quality
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-05  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               9     1943    19,483.00   31.59
+Goroka – Bena Road          5      983     5,670.00   51.65
+Goroka – Luvalave           4      502     4,177.00   36.57
+Lae – Malaita Street        6      935     7,097.00   34.48
+Lae – 5Th Street            6      942     7,230.00   35.68
+TOTAL                      30     5305    43,657.00   35.82
+
+Gross profit: K15,638.28 on K43,657.00 of sales
+
+NEEDS ATTENTION
+  CRITICAL   Goroka – Luvalave #01 JNSCAPRICE55 — -8.93% (sold below cost)
+  FAILURE    Pom – Waigani #01 LSHT — 6.78% (below the 25% floor)
+  FAILURE    Pom – Waigani #06 LSHT — 1.96% (below the 25% floor)
+  FAILURE    Pom – Waigani #09 LWS SUPA — 22.51% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #02 MENSHORTS40 — 61.11% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #04 KIDSSUMMER40 — 68.17% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #06 FLANNELSHIRT40 — 63.03% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #02 MENTSHIRTRN40 — 72.83% (check pricing is fair)
+  REVIEW     Pom – Waigani #05 MENSHORTSXL40 — 81.93% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  CTSH40
+  JNSCAPRICE55
+  LSHT
+  MENSHORTSORIG40
+  MTSH
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json

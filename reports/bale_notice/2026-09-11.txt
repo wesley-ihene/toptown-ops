@@ -1,0 +1,51 @@
+📋 TODAY'S BALE RELEASE – TOPTOWN CLOTHING
+
+[POM – WAIGANI BRANCH]
+📦 Ladies Wear Supa | M6PKP | MTSH | LDMIXPANTS80 | CTSH40
+
+[GOROKA – BENA ROAD]
+📦 Mix Clothing UCL New Quality | Flannel Shirts | Kids Summer Wear
+
+[GOROKA – LUVALAVE SHOP]
+📦 Men T-Shirt Round Neck | JNSCAPRICE55
+
+[LAE – MALAITA STREET SHOP]
+📦 Mix Clothing UCL New Quality | CHILDSUMMER40
+
+[LAE – 5TH STREET SHOP]
+📦 Mix Clothing UCL New Quality | CHILDSUMMER40 | Army Mix
+
+⏰ Release starts: 9:00 AM (per shop)
+⚠️ Best picks go early
+
+============================================================
+MANAGEMENT COPY — bale releases 2026-09-11  (DO NOT POST TO CHANNEL)
+============================================================
+shop                    bales   pieces      sales K     GP%
+Pom – Waigani               8     1815    17,694.00   35.70
+Goroka – Bena Road          5      963     5,708.00   46.31
+Goroka – Luvalave           3      549     3,124.00   52.65
+Lae – Malaita Street        6     1138     7,351.00   39.12
+Lae – 5Th Street            3      579     2,964.00   19.87
+TOTAL                      25     5044    36,841.00   38.19
+
+Gross profit: K14,069.25 on K36,841.00 of sales
+
+NEEDS ATTENTION
+  FAILURE    Lae – 5Th Street #01 CHILDSUMMER40 — 5.21% (below the 25% floor)
+  FAILURE    Lae – 5Th Street #02 BUWARMY — 9.91% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 CTSH40 — 17.66% (below the 25% floor)
+  FAILURE    Pom – Waigani #05 LWS SUPA — 20.58% (below the 25% floor)
+  REVIEW     Goroka – Bena Road #02 FLANNELSHIRT40 — 63.29% (check pricing is fair)
+  REVIEW     Goroka – Bena Road #03 KIDSSUMMER40 — 71.87% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #01 MENTSHIRTRN40 — 70.00% (check pricing is fair)
+  REVIEW     Goroka – Luvalave #03 MENTSHIRTRN40 — 73.16% (check pricing is fair)
+  REVIEW     Pom – Waigani #04 LDMIXPANTS80 — 85.02% (check pricing is fair)
+
+ITEM CODES WITH NO CUSTOMER NAME — these appeared as codes in the post:
+  CHILDSUMMER40
+  CTSH40
+  JNSCAPRICE55
+  LDMIXPANTS80
+  MTSH
+Add them to /home/clawadmin/.openclaw/workspace/toptown-ops/config/bale_display_names.json
