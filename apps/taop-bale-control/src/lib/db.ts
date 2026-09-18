@@ -46,6 +46,8 @@ const globalRef = globalThis as typeof globalThis & {
   __pgSqlPromise__?: Promise<Sql>;
   __pgliteInstance__?: Promise<import("@electric-sql/pglite").PGlite>;
   __pgliteMigrateChain__?: Promise<void>;
+  __pgliteShutdownPromise__?: Promise<void>;
+  __pgliteShutdownHandlersInstalled__?: boolean;
 };
 
 /**
@@ -236,12 +238,51 @@ export function ensureDbReady(): Promise<void> {
   return getSql().then(() => undefined);
 }
 
+/** Checkpoint and close the embedded database before the process exits. */
+export function closePglite(): Promise<void> {
+  if (dbSource !== "pglite") return Promise.resolve();
+  globalRef.__pgliteShutdownPromise__ ??= (async () => {
+    const pending = globalRef.__pgliteInstance__;
+    if (!pending) return;
+    const pg = await pending;
+    console.log("[db] checkpointing PGLite before shutdown");
+    await pg.exec("checkpoint");
+    await pg.close();
+    globalRef.__pgliteInstance__ = undefined;
+    globalRef.__pgliteMigrateChain__ = undefined;
+    sqlPromise = null;
+    console.log("[db] PGLite closed cleanly");
+  })();
+  return globalRef.__pgliteShutdownPromise__;
+}
+
+function installPgliteShutdownHandlers(): void {
+  if (
+    dbSource !== "pglite" ||
+    typeof process === "undefined" ||
+    globalRef.__pgliteShutdownHandlersInstalled__
+  ) return;
+  globalRef.__pgliteShutdownHandlersInstalled__ = true;
+
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      void closePglite()
+        .then(() => process.exit(0))
+        .catch((error) => {
+          console.error(`[db] PGLite shutdown failed after ${signal}:`, error);
+          process.exit(1);
+        });
+    });
+  }
+}
+
 // Server-only eager start: kick PGLite bootstrap as soon as this module loads in
 // Node. Client bundles never hit this path (`getSql` throws in the browser).
 const globalBoot = globalThis as typeof globalThis & {
   __pgBootstrapPromise__?: Promise<void>;
 };
 if (typeof window === "undefined" && dbSource === "pglite") {
+  installPgliteShutdownHandlers();
   globalBoot.__pgBootstrapPromise__ ??= ensureDbReady().catch((err) => {
     globalBoot.__pgBootstrapPromise__ = undefined;
     console.error("[db] PGLite bootstrap failed:", err);
