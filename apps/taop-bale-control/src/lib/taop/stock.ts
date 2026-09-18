@@ -19,13 +19,14 @@ type ProfileRow = {
   email: string;
   display_name: string;
   role: Role;
+  branch: string | null;
   active: boolean;
 };
 
 async function requireProfile(userId: string): Promise<AppProfile> {
   const sql = await getSql();
   const rows = await sql<ProfileRow>`
-    select user_id, email, display_name, role, active
+    select user_id, email, display_name, role, branch, active
     from app_profiles where user_id = ${userId} limit 1
   `;
   if (!rows[0] || !rows[0].active) {
@@ -37,6 +38,7 @@ async function requireProfile(userId: string): Promise<AppProfile> {
     email: r.email,
     displayName: r.display_name,
     role: r.role,
+    branch: r.branch ?? null,
     active: r.active,
   };
 }

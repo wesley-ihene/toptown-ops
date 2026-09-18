@@ -455,7 +455,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
     // Auto-create profile for OAuth users as pricing clerk until admin assigns
     const sql = await getSql();
     const existing = await sql<ProfileRow>`
-      select user_id, email, display_name, role, active
+      select user_id, email, display_name, role, branch, active
       from app_profiles where user_id = ${context.userId} limit 1
     `;
     if (existing[0]) return mapProfile(existing[0]);
@@ -468,7 +468,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
     if (!u) throw new Error("User not found");
 
     const byEmail = await sql<ProfileRow>`
-      select user_id, email, display_name, role, active
+      select user_id, email, display_name, role, branch, active
       from app_profiles where email = ${u.email} limit 1
     `;
     if (byEmail[0]) {
@@ -482,6 +482,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
         email: u.email,
         displayName: byEmail[0].display_name,
         role: byEmail[0].role,
+        branch: byEmail[0].branch ?? null,
         active: byEmail[0].active,
       };
     }
@@ -495,6 +496,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
       email: u.email,
       displayName: u.name || u.email,
       role: "pricing_clerk" as Role,
+      branch: null,
       active: true,
     };
   });
@@ -550,8 +552,19 @@ export const updateProfileBranch = createServerFn({ method: "POST" })
     }
     const branch = data.branch?.trim() || null;
     const sql = await getSql();
+    const targets = await sql<ProfileRow>`
+      select user_id, email, display_name, role, branch, active
+      from app_profiles where user_id = ${data.userId} limit 1
+    `;
+    const target = targets[0];
+    if (!target) throw new Error("Profile not found");
+    if ((target.branch ?? null) === branch) return { ok: true };
+
     await sql`update app_profiles set branch = ${branch} where user_id = ${data.userId}`;
-    await writeAudit("profile", data.userId, "branch_changed", me, { branch });
+    await writeAudit("profile", data.userId, "shop_change", me, {
+      old: target.branch ?? null,
+      new: branch,
+    });
     return { ok: true };
   });
 
@@ -560,12 +573,87 @@ export const updateProfileRole = createServerFn({ method: "POST" })
   .validator((d: { userId: string; role: Role }) => d)
   .handler(async ({ context, data }) => {
     const me = await requireProfile(context.userId);
-    if (!canManageUsers(me.role)) throw new Error("Administrator only");
+    if (!canManageUsers(me.role) && me.role !== "manager") {
+      throw new Error("Not authorized to assign roles");
+    }
     const sql = await getSql();
+    const targets = await sql<ProfileRow>`
+      select user_id, email, display_name, role, branch, active
+      from app_profiles where user_id = ${data.userId} limit 1
+    `;
+    const target = targets[0];
+    if (!target) throw new Error("Profile not found");
+    if (target.role === data.role) return { ok: true };
+
+    // Finding 2 — only an administrator may grant or remove the Administrator role.
+    // canManageUsers() resolves to administrator; managers are excluded here on purpose.
+    if (
+      (data.role === "administrator" || target.role === "administrator") &&
+      !canManageUsers(me.role)
+    ) {
+      throw new Error("Only an administrator can assign or remove the Administrator role");
+    }
+
+    // Finding 1 — never demote the last active administrator (lockout guard),
+    // mirroring the guard already in setProfileActive.
+    if (target.role === "administrator" && data.role !== "administrator") {
+      const counts = await sql<{ count: number }>`
+        select count(*)::int as count from app_profiles
+        where role = 'administrator' and active
+      `;
+      if ((counts[0]?.count ?? 0) <= 1) {
+        throw new Error("Cannot change the role of the last active administrator");
+      }
+    }
+
     await sql`
       update app_profiles set role = ${data.role} where user_id = ${data.userId}
     `;
-    await writeAudit("profile", data.userId, "role_changed", me, { role: data.role });
+    await writeAudit("profile", data.userId, "role_change", me, {
+      old: target.role,
+      new: data.role,
+    });
+    return { ok: true };
+  });
+
+export const setProfileActive = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: { userId: string; active: boolean }) => d)
+  .handler(async ({ context, data }) => {
+    const me = await requireProfile(context.userId);
+    if (!canManageUsers(me.role)) throw new Error("Administrator only");
+
+    const sql = await getSql();
+    const targets = await sql<ProfileRow>`
+      select user_id, email, display_name, role, branch, active
+      from app_profiles where user_id = ${data.userId} limit 1
+    `;
+    const target = targets[0];
+    if (!target) throw new Error("Profile not found");
+    if (target.active === data.active) return { ok: true };
+
+    if (!data.active) {
+      if (target.role === "administrator") {
+        const counts = await sql<{ count: number }>`
+          select count(*)::int as count from app_profiles
+          where role = 'administrator' and active
+        `;
+        if ((counts[0]?.count ?? 0) <= 1) {
+          throw new Error("Cannot deactivate the last active administrator");
+        }
+      }
+      if (data.userId === me.userId) {
+        throw new Error("You cannot deactivate your own profile");
+      }
+    }
+
+    await sql`
+      update app_profiles set active = ${data.active} where user_id = ${data.userId}
+    `;
+    await writeAudit("profile", data.userId, data.active ? "reactivate" : "deactivate", me, {
+      old: target.active,
+      new: data.active,
+    });
     return { ok: true };
   });
 
