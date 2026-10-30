@@ -23,6 +23,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from apps.hr_agent.scoring import compute_performance_score
 from packages.branch_registry import active_branch_slugs, canonical_branch_slug
 from packages.common.paths import REPO_ROOT
@@ -41,6 +43,40 @@ _SEVERITY_PENALTIES = {
     "warning": 10,
     "info": 0,
 }
+
+
+_DEFAULT_SHIFT_HOURS = 8.5
+
+
+def _shift_hours_for(branch: str, *, root: str | Path | None = None) -> float:
+    """Return the standard shift length in hours for one branch.
+
+    Read from `config/shift_hours.yaml`. Falls back to the documented default
+    of 8.5 only when that file is absent, so tmp-root test builds still work.
+    """
+
+    base = REPO_ROOT if root is None else Path(root)
+    path = base / "config" / "shift_hours.yaml"
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return _DEFAULT_SHIFT_HOURS
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"could not read shift hours from {path}") from error
+    if not isinstance(payload, Mapping):
+        raise ValueError("config/shift_hours.yaml must contain a mapping")
+    overrides = payload.get("branches") or {}
+    if isinstance(overrides, Mapping) and branch in overrides:
+        value = overrides[branch]
+    else:
+        value = payload.get("default_shift_hours", _DEFAULT_SHIFT_HOURS)
+    try:
+        hours = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"shift hours for {branch} must be a positive number") from error
+    if hours <= 0:
+        raise ValueError(f"shift hours for {branch} must be a positive number")
+    return hours
 
 
 def safe_div(numerator: float | int | None, denominator: float | int | None) -> float | None:
@@ -73,9 +109,11 @@ def build_branch_daily_analytics(
     iso_date = _validate_iso_date(report_date)
     sales_signal = _load_signal("sales_income", canonical_branch, iso_date, root=root)
     staff_signal = _load_signal("hr_performance", canonical_branch, iso_date, root=root)
+    attendance_signal = _load_signal("hr_attendance", canonical_branch, iso_date, root=root)
     source_records = {
         "sales_income": _structured_record_display_path("sales_income", canonical_branch, iso_date, root=root),
         "hr_performance": _structured_record_display_path("hr_performance", canonical_branch, iso_date, root=root),
+        "hr_attendance": _structured_record_display_path("hr_attendance", canonical_branch, iso_date, root=root),
     }
 
     warnings: list[dict[str, str]] = []
@@ -83,6 +121,9 @@ def build_branch_daily_analytics(
 
     sales_metrics = _sales_metrics(sales_signal)
     staff_rows = _staff_rows(staff_signal)
+    present_count = _extract_number(attendance_signal, "metrics.present_count", "present_count")
+    shift_hours = _shift_hours_for(canonical_branch, root=root)
+    attendance_labor_hours = None if present_count is None else float(present_count) * shift_hours
     active_staff_count = _count_matching_statuses(staff_rows, _ACTIVE_DUTY_STATUSES) if staff_signal else None
     off_count = _count_matching_statuses(staff_rows, {"off_duty"}) if staff_signal else None
     sick_count = _count_matching_statuses(staff_rows, {"sick"}) if staff_signal else None
@@ -114,6 +155,18 @@ def build_branch_daily_analytics(
         )
         warnings.append(warning)
         operational_flags.append(warning)
+    if attendance_signal is None:
+        warning = _warning(
+            code="missing_attendance_record",
+            severity="warning",
+            message=(
+                "Structured attendance record is missing; labour hours and sales per "
+                "labour hour are unavailable."
+            ),
+            source="hr_attendance",
+        )
+        warnings.append(warning)
+        operational_flags.append(warning)
 
     if sales_signal is not None:
         sales_status = _string_or_none(sales_signal.get("status"))
@@ -126,15 +179,6 @@ def build_branch_daily_analytics(
             )
             warnings.append(flag)
             operational_flags.append(flag)
-        if sales_metrics["labor_hours_source"] == "derived":
-            warnings.append(
-                _warning(
-                    code="labor_hours_derived",
-                    severity="info",
-                    message="Labor hours were derived from gross sales and sales_per_labor_hour.",
-                    source="sales_income",
-                )
-            )
 
     if staff_signal is not None:
         staff_status = _string_or_none(staff_signal.get("status"))
@@ -179,7 +223,7 @@ def build_branch_daily_analytics(
         operational_flags.append(flag)
 
     gross_sales = sales_metrics["gross_sales"]
-    labor_hours = sales_metrics["labor_hours"]
+    labor_hours = attendance_labor_hours
     payload = {
         "branch": canonical_branch,
         "report_date": iso_date,
@@ -187,11 +231,13 @@ def build_branch_daily_analytics(
         "sources": {
             "sales_income": sales_signal is not None,
             "hr_performance": staff_signal is not None,
+            "hr_attendance": attendance_signal is not None,
         },
         "gross_sales": _round_metric(gross_sales, 2),
         "traffic": _round_count(sales_metrics["traffic"]),
         "served": _round_count(sales_metrics["served"]),
         "labor_hours": _round_metric(labor_hours, 2),
+        "labor_hours_source": "attendance" if labor_hours is not None else "unavailable",
         "active_staff_count": _round_count(active_staff_count),
         "off_count": _round_count(off_count),
         "sick_count": _round_count(sick_count),
@@ -200,10 +246,7 @@ def build_branch_daily_analytics(
         "sales_per_active_staff": _round_metric(safe_div(gross_sales, active_staff_count), 2),
         "items_per_active_staff": _round_metric(safe_div(total_items_moved, active_staff_count), 2),
         "assists_per_active_staff": _round_metric(safe_div(total_assisting_count, active_staff_count), 2),
-        "sales_per_labor_hour": _round_metric(
-            _first_number(sales_metrics["sales_per_labor_hour"], safe_div(gross_sales, labor_hours)),
-            2,
-        ),
+        "sales_per_labor_hour": _round_metric(safe_div(gross_sales, labor_hours), 2),
         "conversion_rate": _round_metric(conversion_rate, 4),
         "operational_flags": operational_flags,
         "warnings": warnings,

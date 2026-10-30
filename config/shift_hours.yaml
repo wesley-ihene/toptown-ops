@@ -1,0 +1,6 @@
+# Standard shift length in hours, used to derive labour hours from attendance:
+#   labour_hours = hr_attendance.present_count x shift_hours
+# Confirmed by management 2026-10-19: 8.5 hours at all five shops.
+# To vary one shop, add its slug under `branches`, e.g.  waigani: 8.0
+default_shift_hours: 8.5
+branches: {}
