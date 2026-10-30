@@ -38,7 +38,7 @@ def test_luvalave_registry_sections_owners_target_and_fresh_drop_label() -> None
         "supervisor": "Nancy Sandeka (Acting)",
         "pricing_clerk": "Elies Kiea",
     }
-    assert targets["weekly_sales_targets"]["luvalave"] == 23833
+    assert targets["weekly_sales_targets"]["luvalave"] == 13000.85
     assert ("luvalave", "[GOROKA – LUVALAVE]") in FRESH_DROP_BRANCHES
 
 
