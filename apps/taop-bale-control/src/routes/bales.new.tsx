@@ -49,12 +49,13 @@ function BaleNewBody() {
   const [doneToday, setDoneToday] = useState(0);
   const [aQty, setAQty] = useState("0");
   const [aValue, setAValue] = useState("0");
-  const [aReducedQty, setAReducedQty] = useState("0");
-  const [aReducedValue, setAReducedValue] = useState("0");
+  const [creamQty, setCreamQty] = useState("");
+  const [creamValue, setCreamValue] = useState("");
   const [bQty, setBQty] = useState("0");
   const [bValue, setBValue] = useState("0");
   const [cQty, setCQty] = useState("0");
   const [cValue, setCValue] = useState("0");
+  const [dQty, setDQty] = useState("");
   const [qualityNotes, setQualityNotes] = useState("");
   const [pricerName, setPricerName] = useState("");
   const [photoNote, setPhotoNote] = useState("");
@@ -100,6 +101,8 @@ function BaleNewBody() {
   }, [branch, processDate]);
 
   const selectedOption = options.find((o) => String(o.invoiceLineId) === invoiceLineId) ?? null;
+  const piecesPriced = [creamQty, aQty, bQty, cQty].reduce((sum, qty) => sum + (Number(qty) || 0), 0);
+  const piecesOpened = dQty === "" ? null : piecesPriced + Number(dQty);
 
   function chooseOption(lineId: string) {
     const opt = options.find((o) => String(o.invoiceLineId) === lineId);
@@ -113,7 +116,7 @@ function BaleNewBody() {
   }
 
   useEffect(() => {
-    if (!invoiceLineId || !weightKg) {
+    if (!invoiceLineId || !weightKg || creamQty === "" || creamValue === "") {
       setPreview(null);
       return;
     }
@@ -122,6 +125,8 @@ function BaleNewBody() {
         data: {
           invoiceLineId: Number(invoiceLineId),
           weightKg: Number(weightKg),
+          creamQty: Number(creamQty),
+          creamValue: Number(creamValue),
           aQty: Number(aQty) || 0,
           aValue: Number(aValue) || 0,
           bQty: Number(bQty) || 0,
@@ -136,10 +141,14 @@ function BaleNewBody() {
         .catch(() => setPreview(null));
     }, 250);
     return () => clearTimeout(t);
-  }, [invoiceLineId, weightKg, aQty, aValue, bQty, bValue, cQty, cValue, itemCode, quality]);
+  }, [invoiceLineId, weightKg, creamQty, creamValue, aQty, aValue, bQty, bValue, cQty, cValue, itemCode, quality]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (dQty === "") {
+      toast.error("Enter the D quantity. If there is no damage, enter 0 — not blank.");
+      return;
+    }
     if (!invoiceLineId) {
       toast.error("Select the invoice cost line for this shipment. Never assume a cost.");
       return;
@@ -156,12 +165,13 @@ function BaleNewBody() {
           invoiceLineId: Number(invoiceLineId),
           aQty: Number(aQty) || 0,
           aValue: Number(aValue) || 0,
-          aReducedQty: Number(aReducedQty) || 0,
-          aReducedValue: Number(aReducedValue) || 0,
+          creamQty: Number(creamQty),
+          creamValue: Number(creamValue),
           bQty: Number(bQty) || 0,
           bValue: Number(bValue) || 0,
           cQty: Number(cQty) || 0,
           cValue: Number(cValue) || 0,
+          dQty: Number(dQty),
           qualityNotes,
           pricerName,
           photoNote,
@@ -287,23 +297,19 @@ function BaleNewBody() {
       <Card>
         <CardHeader>
           <CardTitle>Grades</CardTitle>
-          <CardDescription>Enter quantity and sales value for each grade</CardDescription>
+          <CardDescription>Sort every piece before pricing. Enter quantity and total value in whole kina for Cream, A, B and C. D takes a quantity only.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <GradeRow label="A-grade (total)" qty={aQty} value={aValue} onQty={setAQty} onValue={setAValue} />
-          <GradeRow
-            label="↳ of which reduced A"
-            qty={aReducedQty}
-            value={aReducedValue}
-            onQty={setAReducedQty}
-            onValue={setAReducedValue}
-          />
-          <p className="text-xs text-muted-foreground -mt-1">
-            Reduced A = colour-faded, old-fashion, oversized or slow-moving A Grade items sold at the
-            reduced A price (e.g. K8 instead of K12). They stay A Grade — part of the A totals above.
-          </p>
-          <GradeRow label="B-grade" qty={bQty} value={bValue} onQty={setBQty} onValue={setBValue} />
-          <GradeRow label="C-grade" qty={cQty} value={cValue} onQty={setCQty} onValue={setCValue} />
+          <GradeRow label="Cream" description="Premium: new or near-new, branded, high value." qty={creamQty} value={creamValue} onQty={setCreamQty} onValue={setCreamValue} />
+          <GradeRow label="A-grade" description="A = new, branded, top grade. If it is only good, it is B." qty={aQty} value={aValue} onQty={setAQty} onValue={setAValue} />
+          <GradeRow label="B-grade" description="Good, wearable, no defects; below A standard." qty={bQty} value={bValue} onQty={setBQty} onValue={setBValue} />
+          <GradeRow label="C-grade" description="Wearable with small faults, fading or older style." qty={cQty} value={cValue} onQty={setCQty} onValue={setCValue} />
+          <GradeRow label="D-grade" description="Damaged: no price, no rail. Keep in the pricing room for the CEO's rag or bundle decision. Enter 0 if none." qty={dQty} onQty={setDQty} />
+          <div className="grid grid-cols-2 gap-2 pt-2" aria-live="polite">
+            <Stat label="Pieces priced" value={String(piecesPriced)} />
+            <Stat label="Pieces opened" value={piecesOpened == null ? "Enter D count" : String(piecesOpened)} />
+          </div>
+          <p className="text-xs text-muted-foreground">Pieces opened minus pieces priced must equal the D count. Check your grade counts before submitting.</p>
         </CardContent>
       </Card>
 
@@ -321,6 +327,7 @@ function BaleNewBody() {
             />
             Poor-quality / disputed stock (exception path)
           </label>
+          <p className="text-xs text-muted-foreground">If a lot of this bale was damaged, enter the count as D-grade above as well. The D count is the evidence; this tick is the decision.</p>
           <Field label="Quality notes">
             <Textarea value={qualityNotes} onChange={(e) => setQualityNotes(e.target.value)} />
           </Field>
@@ -375,28 +382,33 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function GradeRow({
   label,
+  description,
   qty,
   value,
   onQty,
   onValue,
 }: {
   label: string;
+  description: string;
   qty: string;
-  value: string;
+  value?: string;
   onQty: (v: string) => void;
-  onValue: (v: string) => void;
+  onValue?: (v: string) => void;
 }) {
   return (
     <div className="grid grid-cols-3 gap-2 items-end">
-      <div className="text-sm font-medium pb-2">{label}</div>
+      <div className="pb-2">
+        <div className="text-sm font-medium">{label}</div>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
       <div className="space-y-1">
         <Label className="text-xs">Qty</Label>
-        <Input type="number" step="0.001" value={qty} onChange={(e) => onQty(e.target.value)} />
+        <Input type="number" step="1" min="0" required value={qty} onChange={(e) => onQty(e.target.value)} />
       </div>
-      <div className="space-y-1">
+      {onValue && <div className="space-y-1">
         <Label className="text-xs">Value (K)</Label>
-        <Input type="number" step="0.01" value={value} onChange={(e) => onValue(e.target.value)} />
-      </div>
+        <Input type="number" step="1" min="0" required value={value} onChange={(e) => onValue(e.target.value)} />
+      </div>}
     </div>
   );
 }

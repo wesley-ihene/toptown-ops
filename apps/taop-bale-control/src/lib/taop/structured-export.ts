@@ -58,12 +58,15 @@ export async function exportStructuredRelease(
     cost_total: string | null;
     gp_amount: string | null;
     gp_pct: string | null;
+    grade_schema: string | null;
+    d_qty: string | null;
     approved_by: string;
     released_at: string;
   }>`
     select b.bale_number, b.process_date::text, b.item_code, b.weight_kg::text,
            r.quantity::text, r.sales_value::text,
            v.cost_total::text, v.gp_amount::text, v.gp_pct::text,
+           v.grade_schema, v.d_qty::text,
            r.approved_by, r.released_at::text
     from releases r
     join bales b on b.id = r.bale_id
@@ -78,6 +81,11 @@ export async function exportStructuredRelease(
   const totalWeight = rows.reduce((a, r) => a + n(r.weight_kg), 0);
   const totalCost = rows.reduce((a, r) => a + n(r.cost_total), 0);
   const totalGp = rows.reduce((a, r) => a + n(r.gp_amount), 0);
+  const v2Rows = rows.filter((r) => r.grade_schema === "cream_abcd_v2");
+  if (v2Rows.some((r) => r.d_qty == null)) {
+    throw new Error("V2 bale missing D quantity — cannot export damaged quantity.");
+  }
+  const damagedQuantity = v2Rows.reduce((a, r) => a + n(r.d_qty), 0);
   const approvers = [...new Set(rows.map((r) => r.approved_by))].join(", ");
   const nowISO = new Date().toISOString();
 
@@ -123,6 +131,8 @@ export async function exportStructuredRelease(
       bales_released: rows.length,
       total_amount: money(totalAmount),
       total_qty: totalQty,
+      damaged_quantity: v2Rows.length ? damagedQuantity : null,
+      damaged_quantity_coverage: v2Rows.length === rows.length ? "COMPLETE" : "PARTIAL",
       total_weight_kg: String(totalWeight),
       // Additive GP metrics for new dashboard KPIs:
       total_cost: money(totalCost),

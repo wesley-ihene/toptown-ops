@@ -13,6 +13,8 @@ export type GpPolicy = {
 };
 
 export type GradeInput = {
+  creamQty?: number;
+  creamValue?: number;
   aQty: number;
   aValue: number;
   bQty: number;
@@ -48,8 +50,9 @@ export function calculateGp(
     throw new Error("Bale weight must be greater than zero.");
   }
 
-  const totalQty = grades.aQty + grades.bQty + grades.cQty;
-  const totalSales = grades.aValue + grades.bValue + grades.cValue;
+  // D is damaged/unpriced. totalQty remains the number of pieces priced.
+  const totalQty = (grades.creamQty ?? 0) + grades.aQty + grades.bQty + grades.cQty;
+  const totalSales = (grades.creamValue ?? 0) + grades.aValue + grades.bValue + grades.cValue;
   const costTotal = round2(unitCost * weightKg);
   const gpAmount = round2(totalSales - costTotal);
   const gpPct = totalSales > 0 ? round4((gpAmount / totalSales) * 100) : 0;

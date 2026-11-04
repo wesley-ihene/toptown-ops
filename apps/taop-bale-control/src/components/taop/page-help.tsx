@@ -44,25 +44,30 @@ export function PageHelp({
 
 /** Steps shown on Process Bale, for pricing clerks. */
 export const PROCESS_BALE_STEPS = [
+  "Sort the whole bale into Cream, A, B, C and D before you price anything.",
   "Pick your shop and the date you are pricing the bale.",
   "Leave the bale number as suggested. It is the next number for your shop that day.",
   "Choose your bale from the item list. Check the “in stock here” count and pick the item you actually opened.",
   "Put your name in the Pricer box.",
-  "Enter A, B and C — the quantity and the TOTAL value for each grade, not the price of one piece.",
-  "Reduced A is part of your A grade, not extra.",
+  "Enter Cream, A, B and C — the quantity and TOTAL value for each grade.",
+  "Set each grade's total from what those items are selling for. If unsure, check what is moving on the rail. Use whole kina only.",
+  "Keep A strictly to new, branded, top-grade pieces. Good pieces below that standard belong in B.",
+  "Enter the D quantity. D is damaged stock: no price, no rail. Keep it in the pricing room for the CEO to decide rag or bundle. If there is no damage, enter 0 — not blank.",
+  "Check that Pieces opened minus Pieces priced equals the D count before submitting.",
+  "Keep A-grade items on the rail at least five days longer than B and C before a change tag.",
   "Tick Quality exception only if the goods are genuinely poor. It stops the bale however good the margin is.",
   "Submit. If the page changes by itself and shows your bale, it saved.",
   "Follow the decision the system gives. It is an instruction, not a suggestion.",
 ];
 
 export const PROCESS_BALE_WARNING =
-  "If your bale is not in the item list, stop and tell your supervisor. Never pick a different item to get around it — the cost and the GP would both be wrong.";
+  "If your bale is not in the item list, stop and tell your supervisor. Never pick a different item to get around it — the cost and the GP would both be wrong. Ask your supervisor about anything uncertain before submitting.";
 
 /** Steps shown on the bale detail page, for supervisors doing a recheck. */
 export const RECHECK_STEPS = [
-  "Read the GP%, the grade breakdown, and the average price per piece for A, B and C.",
+  "Read the GP%, the grade breakdown, and the average price per priced piece.",
   "Check the counts against the clerk’s sheet.",
-  "Check the goods themselves. A grade is normally about K12, or K8 for faded, oversized or old-fashion items.",
+  "Check the goods themselves. A is strictly new, branded, top-grade; good items below that standard belong in B.",
   "A should be priced higher than B, and B higher than C.",
   "Look for B or C items sitting in the A grade.",
   "Enter the corrected figures in the Supervisor recheck panel, write your reason in the notes, and submit the revised version.",

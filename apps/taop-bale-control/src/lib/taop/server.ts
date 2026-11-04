@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getSql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { validateFiveGrades } from "./five-grade-validation";
 import {
   buildWhatsAppMessage,
   calculateGp,
@@ -100,30 +101,6 @@ function stripCostFromBale<T extends Record<string, unknown>>(row: T, role: Role
     ...rest
   } = row as T & Record<string, unknown>;
   return rest as T;
-}
-
-/**
- * Two-tier A Grade (SOP 26 July 2026): the reduced-price portion (colour-faded,
- * old-fashion, oversized, slow-moving — e.g. K8 instead of K12) must be a
- * subset of the A Grade totals. Items stay A Grade; they are never moved to B.
- */
-function validateAReducedSplit(data: {
-  aQty: number;
-  aValue: number;
-  aReducedQty?: number;
-  aReducedValue?: number;
-}) {
-  const rq = data.aReducedQty ?? 0;
-  const rv = data.aReducedValue ?? 0;
-  if (rq < 0 || rv < 0) {
-    throw new Error("Reduced A Grade quantity/value cannot be negative.");
-  }
-  if (rq > data.aQty) {
-    throw new Error("Reduced A Grade qty cannot exceed total A Grade qty.");
-  }
-  if (rv > data.aValue) {
-    throw new Error("Reduced A Grade value cannot exceed total A Grade value.");
-  }
 }
 
 // ── Bootstrap / seed ────────────────────────────────────────────────────────
@@ -1247,7 +1224,7 @@ export const getBale = createServerFn({ method: "GET" })
           totalSales: num(current.total_sales),
           gpPct: num(current.gp_pct),
           aQty: num(current.a_qty),
-          aReducedQty: num(current.a_reduced_qty),
+          aReducedQty: current.grade_schema === "cream_abcd_v2" ? undefined : num(current.a_reduced_qty),
           // The policy band message already carries its own guidance ("…—
           // strong. Maintain current pricing and grading."), so it is the whole
           // Issue line and no separate action is appended — that only repeated
@@ -1258,9 +1235,17 @@ export const getBale = createServerFn({ method: "GET" })
       : "";
 
     const mapVersion = (v: Record<string, unknown>) => {
+      if (v.grade_schema === "cream_abcd_v2" &&
+          (v.cream_qty == null || v.cream_value == null || v.d_qty == null)) {
+        throw new Error("Five-grade bale version is missing a recorded grade figure.");
+      }
       const base = {
         id: v.id as number,
         version: v.version as number,
+        gradeSchema: (v.grade_schema as string | null) ?? null,
+        creamQty: v.cream_qty == null ? null : num(v.cream_qty),
+        creamValue: v.cream_value == null ? null : num(v.cream_value),
+        dQty: v.d_qty == null ? null : num(v.d_qty),
         aQty: num(v.a_qty),
         aValue: num(v.a_value),
         aReducedQty: num(v.a_reduced_qty),
@@ -1349,8 +1334,9 @@ export const createBale = createServerFn({ method: "POST" })
       invoiceLineId: number;
       aQty: number;
       aValue: number;
-      aReducedQty?: number;
-      aReducedValue?: number;
+      creamQty: number;
+      creamValue: number;
+      dQty: number;
       bQty: number;
       bValue: number;
       cQty: number;
@@ -1366,7 +1352,7 @@ export const createBale = createServerFn({ method: "POST" })
     if (!canProcessBales(me.role)) throw new Error("Not authorized to process bales");
     if (!data.invoiceLineId) throw new Error("Every bale must link to a specific invoice cost line.");
     if (!data.baleNumber?.trim()) throw new Error("Bale number is required");
-    validateAReducedSplit(data);
+    validateFiveGrades(data);
 
     const sql = await getSql();
 
@@ -1420,6 +1406,8 @@ export const createBale = createServerFn({ method: "POST" })
     const unitCost = Math.round((num(line.unit_cost) + freightPerKg) * 10000) / 10000;
     const gp = calculateGp(
       {
+        creamQty: data.creamQty,
+        creamValue: data.creamValue,
         aQty: data.aQty,
         aValue: data.aValue,
         bQty: data.bQty,
@@ -1476,14 +1464,14 @@ export const createBale = createServerFn({ method: "POST" })
     }
     await sql`
       insert into bale_versions (
-        bale_id, version, a_qty, a_value, a_reduced_qty, a_reduced_value,
+        bale_id, version, grade_schema, cream_qty, cream_value, d_qty, a_qty, a_value,
         b_qty, b_value, c_qty, c_value,
         total_qty, total_sales, cost_total, gp_amount, gp_pct, a_pct, b_pct, c_pct,
         suggested_decision, decision, decision_reason, is_quality_exception,
         submitted_by, is_latest_approved, notes
       ) values (
-        ${bid}, 1,
-        ${data.aQty}, ${data.aValue}, ${data.aReducedQty ?? 0}, ${data.aReducedValue ?? 0},
+        ${bid}, 1, 'cream_abcd_v2', ${data.creamQty}, ${data.creamValue}, ${data.dQty},
+        ${data.aQty}, ${data.aValue},
         ${data.bQty}, ${data.bValue}, ${data.cQty}, ${data.cValue},
         ${gp.totalQty}, ${gp.totalSales}, ${gp.costTotal}, ${gp.gpAmount}, ${gp.gpPct},
         ${gp.aPct}, ${gp.bPct}, ${gp.cPct},
@@ -1512,8 +1500,9 @@ export const submitRecheck = createServerFn({ method: "POST" })
       baleId: number;
       aQty: number;
       aValue: number;
-      aReducedQty?: number;
-      aReducedValue?: number;
+      creamQty: number;
+      creamValue: number;
+      dQty: number;
       bQty: number;
       bValue: number;
       cQty: number;
@@ -1525,7 +1514,6 @@ export const submitRecheck = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const me = await requireProfile(context.userId);
     if (!canRecheck(me.role)) throw new Error("Only supervisors/managers can submit rechecks");
-    validateAReducedSplit(data);
 
     const sql = await getSql();
     const bales = await sql<{
@@ -1538,6 +1526,24 @@ export const submitRecheck = createServerFn({ method: "POST" })
     }>`select * from bales where id = ${data.baleId}`;
     if (!bales[0]) throw new Error("Bale not found");
     const bale = bales[0];
+    const prior = await sql<{
+      grade_schema: string | null;
+      a_qty: string; a_value: string;
+      b_qty: string; b_value: string;
+      c_qty: string; c_value: string;
+      a_reduced_qty: string; a_reduced_value: string;
+    }>`
+      select grade_schema, a_qty::text, a_value::text,
+        b_qty::text, b_value::text, c_qty::text, c_value::text,
+        a_reduced_qty::text, a_reduced_value::text from bale_versions
+      where bale_id = ${data.baleId} and version = ${bale.current_version}
+    `;
+    if (!prior[0]) throw new Error("Current bale version missing — recheck cannot preserve history.");
+    validateFiveGrades(data, prior[0].grade_schema === "cream_abcd_v2" ? undefined : {
+      aQty: num(prior[0].a_qty), aValue: num(prior[0].a_value),
+      bQty: num(prior[0].b_qty), bValue: num(prior[0].b_value),
+      cQty: num(prior[0].c_qty), cValue: num(prior[0].c_value),
+    });
 
     const lines = await sql<{ unit_cost: string; invoice_id: number }>`
       select unit_cost::text, invoice_id from invoice_lines where id = ${bale.invoice_line_id}
@@ -1547,6 +1553,8 @@ export const submitRecheck = createServerFn({ method: "POST" })
     const unitCost = num(lines[0].unit_cost);
     const gp = calculateGp(
       {
+        creamQty: data.creamQty,
+        creamValue: data.creamValue,
         aQty: data.aQty,
         aValue: data.aValue,
         bQty: data.bQty,
@@ -1575,14 +1583,15 @@ export const submitRecheck = createServerFn({ method: "POST" })
     // Original version is NEVER overwritten — new version only
     await sql`
       insert into bale_versions (
-        bale_id, version, a_qty, a_value, a_reduced_qty, a_reduced_value,
+        bale_id, version, grade_schema, cream_qty, cream_value, d_qty,
+        a_qty, a_value, a_reduced_qty, a_reduced_value,
         b_qty, b_value, c_qty, c_value,
         total_qty, total_sales, cost_total, gp_amount, gp_pct, a_pct, b_pct, c_pct,
         suggested_decision, decision, decision_reason, is_quality_exception,
         submitted_by, reviewed_by, reviewed_at, is_latest_approved, notes
       ) values (
-        ${data.baleId}, ${nextVersion},
-        ${data.aQty}, ${data.aValue}, ${data.aReducedQty ?? 0}, ${data.aReducedValue ?? 0},
+        ${data.baleId}, ${nextVersion}, 'cream_abcd_v2', ${data.creamQty}, ${data.creamValue}, ${data.dQty},
+        ${data.aQty}, ${data.aValue}, ${prior[0].a_reduced_qty}, ${prior[0].a_reduced_value},
         ${data.bQty}, ${data.bValue}, ${data.cQty}, ${data.cValue},
         ${gp.totalQty}, ${gp.totalSales}, ${gp.costTotal}, ${gp.gpAmount}, ${gp.gpPct},
         ${gp.aPct}, ${gp.bPct}, ${gp.cPct},
@@ -1870,6 +1879,8 @@ export const previewGp = createServerFn({ method: "POST" })
     (d: {
       invoiceLineId: number;
       weightKg: number;
+      creamQty: number;
+      creamValue: number;
       aQty: number;
       aValue: number;
       bQty: number;
@@ -1890,6 +1901,8 @@ export const previewGp = createServerFn({ method: "POST" })
     const unitCost = num(lines[0].unit_cost);
     const gp = calculateGp(
       {
+        creamQty: data.creamQty,
+        creamValue: data.creamValue,
         aQty: data.aQty,
         aValue: data.aValue,
         bQty: data.bQty,

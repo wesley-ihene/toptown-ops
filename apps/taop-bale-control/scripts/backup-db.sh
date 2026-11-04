@@ -33,6 +33,20 @@ if systemctl is-active --quiet taop-bale.service; then
   exit 1
 fi
 
+# systemctl cannot see a server started outside systemd (an agent, a
+# manual launch). PGlite is single-writer: opening data/pglite while another
+# process holds it is what destroyed the database on 27 Aug and 2 Sep.
+# Allow a legitimate stop time to finish, then refuse outright.
+for _i in $(seq 1 30); do
+  pgrep -f 'server/index.mjs' >/dev/null || break
+  sleep 1
+done
+if pgrep -f 'server/index.mjs' >/dev/null; then
+  echo "[$(date -Is)] ABORT: a bale-control server process is still running; not opening data/pglite"
+  pgrep -af 'server/index.mjs'
+  exit 1
+fi
+
 node scripts/dump-pglite-sql.mjs data/pglite "$TARGET"
 chmod 600 "$TARGET"
 

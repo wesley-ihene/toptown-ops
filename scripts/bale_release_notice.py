@@ -8,8 +8,9 @@ Produces two things from the same data:
      item names only. No cost, no sales, no GP, nothing a competitor or a
      customer could work a margin out of.
 
-  2. MANAGEMENT COPY — bales, quantity, sales and GP by shop, plus anything
-     that breached policy. For Wesley only. Never post this to the channel.
+  2. MANAGEMENT COPY — bales, priced quantity, known D quantity, sales and GP
+     by shop, plus anything that breached policy. For Wesley only. Never post
+     this to the channel.
 
 Usage:
     python3 bale_release_notice.py                # yesterday's releases
@@ -158,19 +159,30 @@ def main():
     print("\n" + "=" * 60)
     print(f"MANAGEMENT COPY — bale releases {date}  (DO NOT POST TO CHANNEL)")
     print("=" * 60)
-    print(f"{'shop':22}{'bales':>7}{'pieces':>9}{'sales K':>13}{'GP%':>8}")
+    print(f"{'shop':22}{'bales':>7}{'pieces':>9}{'D qty':>9}{'sales K':>13}{'GP%':>8}")
 
     t_bales = t_qty = t_sales = t_cost = 0.0
+    t_damaged = 0.0
+    d_coverage_complete = True
+    d_has_count = False
     flags = []
     for s in shops:
         m = s["metrics"]
         bales = int(num(m.get("bales_released")))
         qty = int(num(m.get("total_qty")))
+        damaged = m.get("damaged_quantity")
+        if damaged is not None:
+            t_damaged += num(damaged)
+            d_has_count = True
+        coverage = m.get("damaged_quantity_coverage")
+        if coverage != "COMPLETE":
+            d_coverage_complete = False
+        d_display = "—" if damaged is None else f"{num(damaged):g}{'*' if coverage != 'COMPLETE' else ''}"
         sales = num(m.get("total_amount"))
         cost = num(m.get("total_cost"))
         gp = num(m.get("gp_pct"))
         t_bales += bales; t_qty += qty; t_sales += sales; t_cost += cost
-        print(f"{MGMT_LABEL[s['slug']]:22}{bales:>7}{qty:>9}{sales:>13,.2f}{gp:>8.2f}")
+        print(f"{MGMT_LABEL[s['slug']]:22}{bales:>7}{qty:>9}{d_display:>9}{sales:>13,.2f}{gp:>8.2f}")
 
         for it in s["items"]:
             g = num(it.get("gp_pct"))
@@ -183,7 +195,10 @@ def main():
                 flags.append(f"  REVIEW     {ref} — {g:.2f}% (check pricing is fair)")
 
     total_gp = ((t_sales - t_cost) / t_sales * 100) if t_sales else 0.0
-    print(f"{'TOTAL':22}{int(t_bales):>7}{int(t_qty):>9}{t_sales:>13,.2f}{total_gp:>8.2f}")
+    d_total = "—" if not d_has_count else f"{t_damaged:g}{'*' if not d_coverage_complete else ''}"
+    print(f"{'TOTAL':22}{int(t_bales):>7}{int(t_qty):>9}{d_total:>9}{t_sales:>13,.2f}{total_gp:>8.2f}")
+    if not d_coverage_complete:
+        print("* D quantity covers five-grade bales only; older bale damage counts are unknown.")
     print(f"\nGross profit: K{t_sales - t_cost:,.2f} on K{t_sales:,.2f} of sales")
 
     if flags:

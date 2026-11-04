@@ -192,9 +192,9 @@ function BaleDetailBody() {
                 {"costTotal" in v && v.costTotal != null
                   ? ` · Cost ${formatKina(v.costTotal as number)}`
                   : ""}
-                {" · A/B/C "}
-                {v.aQty}/{v.bQty}/{v.cQty}
-                {v.aReducedQty > 0 && ` · reduced A ${v.aReducedQty}`}
+                {v.gradeSchema === "cream_abcd_v2" ? " · Cream/A/B/C/D " : " · A/B/C "}
+                {v.gradeSchema === "cream_abcd_v2" ? `${v.creamQty}/${v.aQty}/${v.bQty}/${v.cQty}/${v.dQty}` : `${v.aQty}/${v.bQty}/${v.cQty}`}
+                {v.gradeSchema !== "cream_abcd_v2" && ` · reduced A ${v.aReducedQty}`}
               </div>
               {v.overrideReason && (
                 <div className="mt-2 text-xs text-warning">Override reason: {v.overrideReason}</div>
@@ -260,10 +260,12 @@ function RecheckForm({
 }: {
   baleId: number;
   current?: {
+    gradeSchema: string | null;
+    creamQty: number | null;
+    creamValue: number | null;
+    dQty: number | null;
     aQty: number;
     aValue: number;
-    aReducedQty: number;
-    aReducedValue: number;
     bQty: number;
     bValue: number;
     cQty: number;
@@ -273,26 +275,32 @@ function RecheckForm({
 }) {
   const [aQty, setAQty] = useState(String(current?.aQty ?? 0));
   const [aValue, setAValue] = useState(String(current?.aValue ?? 0));
-  const [aReducedQty, setAReducedQty] = useState(String(current?.aReducedQty ?? 0));
-  const [aReducedValue, setAReducedValue] = useState(String(current?.aReducedValue ?? 0));
+  const [creamQty, setCreamQty] = useState(current?.creamQty == null ? "" : String(current.creamQty));
+  const [creamValue, setCreamValue] = useState(current?.creamValue == null ? "" : String(current.creamValue));
   const [bQty, setBQty] = useState(String(current?.bQty ?? 0));
   const [bValue, setBValue] = useState(String(current?.bValue ?? 0));
   const [cQty, setCQty] = useState(String(current?.cQty ?? 0));
   const [cValue, setCValue] = useState(String(current?.cValue ?? 0));
+  const [dQty, setDQty] = useState(current?.dQty == null ? "" : String(current.dQty));
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (dQty === "") {
+      toast.error("Enter the D quantity. If there is no damage, enter 0 — not blank.");
+      return;
+    }
     setSaving(true);
     try {
       const res = await submitRecheck({
         data: {
           baleId,
+          creamQty: Number(creamQty),
+          creamValue: Number(creamValue),
+          dQty: Number(dQty),
           aQty: Number(aQty),
           aValue: Number(aValue),
-          aReducedQty: Number(aReducedQty) || 0,
-          aReducedValue: Number(aReducedValue) || 0,
           bQty: Number(bQty),
           bValue: Number(bValue),
           cQty: Number(cQty),
@@ -318,17 +326,19 @@ function RecheckForm({
       <CardContent>
         <form onSubmit={submit} className="space-y-3">
           <div className="grid sm:grid-cols-3 gap-2">
-            <Num label="A qty" v={aQty} set={setAQty} />
-            <Num label="A value" v={aValue} set={setAValue} />
+            <Num label="Cream qty" v={creamQty} set={setCreamQty} />
+            <Num label="Cream value" v={creamValue} set={setCreamValue} />
             <div />
-            <Num label="Reduced A qty (of A)" v={aReducedQty} set={setAReducedQty} />
-            <Num label="Reduced A value" v={aReducedValue} set={setAReducedValue} />
+            <Num label="A qty" v={aQty} set={setAQty} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.aQty)} />
+            <Num label="A value" v={aValue} set={setAValue} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.aValue)} />
             <div />
-            <Num label="B qty" v={bQty} set={setBQty} />
-            <Num label="B value" v={bValue} set={setBValue} />
+            <Num label="B qty" v={bQty} set={setBQty} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.bQty)} />
+            <Num label="B value" v={bValue} set={setBValue} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.bValue)} />
             <div />
-            <Num label="C qty" v={cQty} set={setCQty} />
-            <Num label="C value" v={cValue} set={setCValue} />
+            <Num label="C qty" v={cQty} set={setCQty} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.cQty)} />
+            <Num label="C value" v={cValue} set={setCValue} carriedFraction={current?.gradeSchema !== "cream_abcd_v2" && !Number.isInteger(current?.cValue)} />
+            <div />
+            <Num label="D qty" v={dQty} set={setDQty} />
           </div>
           <div className="space-y-1.5">
             <Label>Recheck notes</Label>
@@ -518,6 +528,10 @@ function GradeBreakdown({
   v,
 }: {
   v: {
+    gradeSchema: string | null;
+    creamQty: number | null;
+    creamValue: number | null;
+    dQty: number | null;
     aQty: number;
     aValue: number;
     aReducedQty: number;
@@ -539,14 +553,19 @@ function GradeBreakdown({
   const rows: Array<{
     label: string;
     qty: number;
-    value: number;
+    value: number | null;
     indent?: boolean;
     muted?: boolean;
-  }> = [{ label: "A grade", qty: v.aQty, value: v.aValue }];
+  }> = [];
+
+  if (v.gradeSchema === "cream_abcd_v2") {
+    rows.push({ label: "Cream", qty: v.creamQty ?? 0, value: v.creamValue ?? 0 });
+  }
+  rows.push({ label: "A grade", qty: v.aQty, value: v.aValue });
 
   // Reduced A stays inside the A totals (management direction, 26 July 2026),
   // so it is shown as a breakdown of the row above, never as a fourth grade.
-  if (v.aReducedQty > 0) {
+  if (v.gradeSchema !== "cream_abcd_v2") {
     rows.push(
       { label: "at full price", qty: fullAQty, value: fullAValue, indent: true, muted: true },
       {
@@ -562,6 +581,9 @@ function GradeBreakdown({
     { label: "B grade", qty: v.bQty, value: v.bValue },
     { label: "C grade", qty: v.cQty, value: v.cValue },
   );
+  if (v.gradeSchema === "cream_abcd_v2") {
+    rows.push({ label: "D grade", qty: v.dQty ?? 0, value: null });
+  }
 
   return (
     <div className="overflow-x-auto">
@@ -587,14 +609,14 @@ function GradeBreakdown({
               </td>
               <td className="py-2 pr-3 text-right tabular">{r.qty}</td>
               <td className="py-2 pr-3 text-right tabular">
-                {r.indent ? "" : `${share(r.qty).toFixed(1)}%`}
+                {r.indent || r.value == null ? "" : `${share(r.qty).toFixed(1)}%`}
               </td>
-              <td className="py-2 pr-3 text-right tabular">{formatKina(r.value)}</td>
-              <td className="py-2 text-right tabular">{formatKina(avg(r.value, r.qty))}</td>
+              <td className="py-2 pr-3 text-right tabular">{r.value == null ? "—" : formatKina(r.value)}</td>
+              <td className="py-2 text-right tabular">{r.value == null ? "—" : formatKina(avg(r.value, r.qty))}</td>
             </tr>
           ))}
           <tr className="font-medium">
-            <td className="py-2 pr-3">Total</td>
+            <td className="py-2 pr-3">Priced total</td>
             <td className="py-2 pr-3 text-right tabular">{v.totalQty}</td>
             <td className="py-2 pr-3 text-right tabular">100.0%</td>
             <td className="py-2 pr-3 text-right tabular">{formatKina(v.totalSales)}</td>
@@ -617,11 +639,11 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Num({ label, v, set }: { label: string; v: string; set: (s: string) => void }) {
+function Num({ label, v, set, carriedFraction = false }: { label: string; v: string; set: (s: string) => void; carriedFraction?: boolean }) {
   return (
     <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
-      <Input type="number" step="0.01" value={v} onChange={(e) => set(e.target.value)} />
+      <Input type="number" step={carriedFraction ? "any" : "1"} min="0" required value={v} onChange={(e) => set(e.target.value)} />
     </div>
   );
 }
