@@ -113,6 +113,29 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert rejected_write.status_code == 405
 
 
+def test_pricing_exceptions_come_from_preview_for_selected_date_and_branch(tmp_path: Path) -> None:
+    _seed_history(tmp_path)
+    preview = tmp_path / "records" / "structured_taop_preview" / "pricing_stock_release" / "waigani"
+    preview.mkdir(parents=True)
+    (preview / "2026-03-04.json").write_text(json.dumps({"items": [
+        {"bale_id": "B1", "item_name": "Shirts", "gp_pct": 12},
+        {"bale_id": "B2", "item_name": "Trousers", "gp_pct": 60},
+    ]}))
+    (preview / "2026-03-03.json").write_text(json.dumps({"items": [
+        {"bale_id": "OLD", "item_name": "Old stock", "gp_pct": -10},
+    ]}))
+
+    payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
+    waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
+    assert [flag["level"] for flag in waigani["pricing_exceptions"]] == ["FAILURE", "REVIEW"]
+    assert all(flag["source_record"].endswith("/2026-03-04.json") for flag in waigani["pricing_exceptions"])
+    page = dispatch_http_request(method="GET", target="/ceo/vital-few?date=2026-03-04&branch=waigani", root=tmp_path)
+    html = page.body.decode("utf-8")
+    assert "Pricing exceptions · 2026-03-04" in html
+    assert "Shirts" in html and "Trousers" in html
+    assert "Old stock" not in html
+
+
 @pytest.mark.parametrize("unexcused_status", ["absent_without_notice", "absent"])
 def test_unexcused_absence_breaches_and_names_branch_and_count(
     tmp_path: Path,

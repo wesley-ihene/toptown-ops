@@ -93,6 +93,43 @@ def num(v):
         return 0.0
 
 
+def pricing_exception(item):
+    """Return the management-copy GP classification for one released item."""
+    gp = num(item.get("gp_pct"))
+    if gp < 0:
+        return "CRITICAL", f"{gp:.2f}% (sold below cost)"
+    if gp < GP_FLOOR:
+        return "FAILURE", f"{gp:.2f}% (below the {GP_FLOOR:.0f}% floor)"
+    if gp > GP_REVIEW_ABOVE:
+        return "REVIEW", f"{gp:.2f}% (check pricing is fair)"
+    return None
+
+
+def pricing_exceptions_for_date(root, date):
+    """Read the preview release tree and return per-branch management flags."""
+    result = {}
+    for slug, _ in BRANCHES:
+        release = read_release(root, slug, date)
+        if not release:
+            continue
+        flags = []
+        for item in release.get("items") or []:
+            classified = pricing_exception(item)
+            if classified is None:
+                continue
+            level, detail = classified
+            flags.append({
+                "level": level,
+                "bale_id": item.get("bale_id"),
+                "item_name": item.get("item_name"),
+                "gp_pct": num(item.get("gp_pct")),
+                "message": detail,
+                "source_record": f"pricing_stock_release/{slug}/{date}.json",
+            })
+        result[slug] = flags
+    return result
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="release date, YYYY-MM-DD (default: today on this server)")
@@ -185,14 +222,12 @@ def main():
         print(f"{MGMT_LABEL[s['slug']]:22}{bales:>7}{qty:>9}{d_display:>9}{sales:>13,.2f}{gp:>8.2f}")
 
         for it in s["items"]:
-            g = num(it.get("gp_pct"))
+            classified = pricing_exception(it)
+            if classified is None:
+                continue
+            level, detail = classified
             ref = f"{MGMT_LABEL[s['slug']]} #{it.get('bale_id')} {it.get('item_name')}"
-            if g < 0:
-                flags.append(f"  CRITICAL   {ref} — {g:.2f}% (sold below cost)")
-            elif g < GP_FLOOR:
-                flags.append(f"  FAILURE    {ref} — {g:.2f}% (below the {GP_FLOOR:.0f}% floor)")
-            elif g > GP_REVIEW_ABOVE:
-                flags.append(f"  REVIEW     {ref} — {g:.2f}% (check pricing is fair)")
+            flags.append(f"  {level:<10} {ref} — {detail}")
 
     total_gp = ((t_sales - t_cost) / t_sales * 100) if t_sales else 0.0
     d_total = "—" if not d_has_count else f"{t_damaged:g}{'*' if not d_coverage_complete else ''}"

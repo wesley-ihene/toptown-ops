@@ -22,6 +22,7 @@ from packages.branch_registry import (
     configured_branch_records,
 )
 from packages.common.paths import REPO_ROOT
+from scripts.bale_release_notice import pricing_exceptions_for_date
 
 CONTRACT_VERSION = "ceo-kpi.v1"
 BASELINE_DAYS = 56
@@ -170,6 +171,11 @@ def build_phase1_dashboard(
         )
         for branch_slug in branches
     ]
+    pricing_exceptions = pricing_exceptions_for_date(
+        base_root / "records" / "structured_taop_preview", selected_date.isoformat()
+    )
+    for branch_scope in branch_scopes:
+        branch_scope["pricing_exceptions"] = pricing_exceptions.get(branch_scope["scope_id"], [])
     enterprise_scope = _build_scope(
         scope="enterprise",
         scope_id="enterprise",

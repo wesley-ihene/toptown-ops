@@ -38,6 +38,13 @@ def render_vital_few_dashboard(
             if isinstance(signal, Mapping)
         ]
     report_date = str(dashboard.get("report_date") or "")
+    pricing_flags = [
+        (str(branch_scope.get("display_name") or branch_scope.get("scope_id")), flag)
+        for branch_scope in branches
+        if selected_scope_id in ("enterprise", branch_scope.get("scope_id"))
+        for flag in branch_scope.get("pricing_exceptions") or []
+        if isinstance(flag, Mapping)
+    ]
     priority = dashboard.get("top_priority") if isinstance(dashboard.get("top_priority"), Mapping) else {}
     query_context = {"date": report_date}
     if selected_scope_id != "enterprise":
@@ -88,6 +95,7 @@ def render_vital_few_dashboard(
     .signal {{ border-top: 5px solid var(--red); }}
     .signal.healthy {{ border-top-color: var(--teal); }}
     .signal.no_target_set, .signal.unavailable {{ border-top-color: #8a918e; }}
+    .pricing-flag {{ border-left: 5px solid var(--red); margin: 8px 0; padding: 10px 14px; background: var(--red-bg); border-radius: 8px; }}
     .signal .value {{ margin-bottom: 8px; }}
     .kpi {{ border-top: 5px solid var(--red); }}
     .kpi.healthy {{ border-top-color: var(--teal); }}
@@ -129,6 +137,11 @@ def render_vital_few_dashboard(
     <section class="panel priority">
       <div class="priority-icon">01</div>
       <div><div class="eyebrow" style="color:var(--amber)">Today’s single priority</div><h2>{escape(str(priority.get('scope_display_name') or 'All branches'))}</h2><div class="fine"><strong>Owner: {escape(str(priority.get('owner') or 'unassigned'))}</strong></div><p>{escape(str(priority.get('message') or 'No priority is available.'))}</p></div>
+    </section>
+    <section class="panel" aria-label="Pricing exceptions">
+      <h2>Pricing exceptions · {escape(report_date)}</h2>
+      <p class="fine">Released bales in the preview tree · management GP flags from the bale release notice</p>
+      {''.join(_pricing_exception_row(branch_name, flag) for branch_name, flag in pricing_flags) if pricing_flags else '<p class="fine">No pricing exceptions in available release records for this date.</p>'}
     </section>
     <div class="section-head"><div><h2>Weekly Sales vs Target</h2><p>Supervisor-owned branch signal · management-configured targets</p></div></div>
     <section class="signal-grid">{''.join(_sales_target_card(branch_name, signal) for branch_name, signal in role_signals)}</section>
@@ -176,6 +189,17 @@ def _scoreboard_panel(scoreboard: Mapping[str, Any], scope_name: str) -> str:
         f'<h2>Branch Scoreboard · {escape(scope_name)}</h2><p>Daily results · This week (Sat–Fri) · day {escape(str(scoreboard.get("days_elapsed") or ""))} of 7 · from {escape(str(scoreboard.get("window_start") or ""))}.</p></div>'
         '<span class="badge healthy">Informational</span></div>'
         f'<div class="scoreboard-grid">{cards}</div>{note}</section>'
+    )
+
+
+def _pricing_exception_row(branch_name: str, flag: Mapping[str, Any]) -> str:
+    return (
+        '<div class="pricing-flag">'
+        f'<strong>{escape(branch_name)} · {escape(str(flag.get("level") or ""))}</strong> '
+        f'#{escape(str(flag.get("bale_id") or ""))} '
+        f'{escape(str(flag.get("item_name") or ""))} — '
+        f'{escape(str(flag.get("message") or ""))}'
+        '</div>'
     )
 
 
