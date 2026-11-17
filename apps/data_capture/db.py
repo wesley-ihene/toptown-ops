@@ -172,7 +172,7 @@ class CaptureStore:
         if not full_name or not username:
             raise ValueError("Full name and username are required.")
         validate_password(password)
-        if role not in {"supervisor", "acting_supervisor", "pricing_clerk", "admin"}:
+        if role not in {"supervisor", "acting_supervisor", "pricing_clerk", "data_entry", "admin"}:
             raise ValueError("Invalid role.")
         if (role == "admin") != (branch is None):
             raise ValueError("Admin must have no branch; shop accounts require a branch.")

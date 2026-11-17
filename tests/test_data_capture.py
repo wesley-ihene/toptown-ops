@@ -1356,7 +1356,19 @@ def test_staff_retention_toggle_and_non_admin_authorization(capture_app):
 def test_branch_rail_register_config_is_stable_and_complete():
     path = Path(__file__).resolve().parents[1] / "config" / "branch_rails.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
-    assert list(payload) == ["lae_5th_street"]
+    assert set(payload) <= {"waigani", "bena_road", "lae_malaita", "lae_5th_street", "luvalave"}
+    assert "lae_5th_street" in payload
+    for branch, entry in payload.items():
+        branch_rails = entry["rails"]
+        assert branch_rails, branch
+        assert [rail["no"] for rail in branch_rails] == list(range(1, len(branch_rails) + 1)), branch
+        assert len({rail["key"] for rail in branch_rails}) == len(branch_rails), branch
+        assert len({rail["code"] for rail in branch_rails}) == len(branch_rails), branch
+        assert all(rail["key"] and rail["code"] and rail["label"] for rail in branch_rails), branch
+        codes = {rail["code"] for rail in branch_rails}
+        for field in ("staging_rail", "clearance_rail"):
+            if entry.get(field) is not None:
+                assert entry[field] in codes, (branch, field)
     rails = payload["lae_5th_street"]["rails"]
     assert [rail["no"] for rail in rails] == list(range(1, 33))
     assert len({rail["key"] for rail in rails}) == 32
@@ -1389,7 +1401,7 @@ def test_admin_rail_register_filters_and_is_read_only(capture_app):
     assert empty.status_code == 200
     assert b"Select a branch to view its rail register." in empty.data
 
-    missing = admin.get("/admin/rails?branch_filter=bena_road")
+    missing = admin.get("/admin/rails?branch_filter=waigani")
     assert missing.status_code == 200
     assert b"No rail map submitted for this branch" in missing.data
 

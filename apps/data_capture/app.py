@@ -31,6 +31,7 @@ from .domain import (
 from .exporter import csv_zip, tabular_reports, xlsx_workbook
 from .master_data import MasterData, add_staff_performance_service_sections
 from .pipeline import PipelineDispatcher
+from .rail_routes import bp as rail_bp
 from .sick_leave import load_sick_leave_policy, sick_leave_summary
 
 FORM_PERMISSIONS = {
@@ -506,6 +507,8 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     @app.get("/health")
     def health() -> Response:
         return jsonify({"status": "ok", "service": "toptown-data-capture"})
+
+    app.register_blueprint(rail_bp)
 
     return app
 

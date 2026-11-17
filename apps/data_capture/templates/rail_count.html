@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Rail Count · TopTown Capture{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <p class="eyebrow">{{ branch.replace('_', ' ') }}</p>
+  <h1>Daily Rail &amp; Stock Count</h1>
+  {% if week %}
+  <p>This week's tag colour is <strong>{{ week.colour }}</strong>
+     ({{ week.week_start }} to {{ week.week_end }}).</p>
+  {% else %}
+  <p class="warning-text">No tag week is set for today. Tell Management
+     before filing — the oldest tag cannot be recorded correctly.</p>
+  {% endif %}
+</section>
+
+{% if saved %}
+<section class="warning-list"><ul>
+  <li>Saved. Rail {{ saved }} is filed for {{ saved_date or today }}.</li>
+</ul></section>
+{% endif %}
+
+{% if request.args.get('export') == '0' %}
+<section class="error-list"><strong>The count is saved, but the dashboard copy failed.</strong>
+  <p>Nothing is lost. Tell CSO that the rail-count export did not write for this day.</p>
+</section>
+{% endif %}
+
+{% if errors %}
+<section class="error-list"><strong>Nothing was saved.</strong><ul>
+  {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+</ul></section>
+{% endif %}
+
+<section class="panel">
+  <h2>Filed on {{ on }}</h2>
+  <form method="get" action="{{ url_for('rail.index') }}" class="capture-form">
+    {% if g.user.role == 'admin' %}
+    <label>Branch
+      <select name="branch" onchange="this.form.submit()">
+        {% for b in branches %}<option value="{{ b }}"{% if b == branch %} selected{% endif %}>{{ b.replace('_', ' ') }}</option>{% endfor %}
+      </select>
+    </label>
+    {% else %}
+    <input type="hidden" name="branch" value="{{ branch }}">
+    {% endif %}
+    <label>Show another day<input type="date" name="on" value="{{ on }}"
+      max="{{ today }}"></label>
+    <button type="submit">Show</button>
+  </form>
+  {% if latest and latest != on %}
+  <p><strong>Most recent count held:</strong> {{ latest }}.</p>
+  {% endif %}
+  <p>{{ completeness.lines_filed }} of {{ completeness.lines_expected }}
+     lines. Rails filed:
+     {{ completeness.rails_filed | join(', ') if completeness.rails_filed else 'none yet' }}.</p>
+  {% if completeness.rails_missing %}
+  <p><strong>Not filed:</strong> {{ completeness.rails_missing | join(', ') }}</p>
+  {% endif %}
+  {% if completeness.unresolved %}
+  <p><strong>Line names needing a decision:</strong>
+    {% for item in completeness.unresolved %}
+    {{ item.rail_code }} "{{ item.line_text_raw }}"{{ "; " if not loop.last }}
+    {% endfor %}
+  </p>
+  {% endif %}
+  {% if completeness.on_behalf %}
+  <p><strong>Filed on behalf:</strong>
+    {% for item in completeness.on_behalf %}
+    {{ item.on_behalf_of }}{{ ", " if not loop.last }}
+    {% endfor %}
+  </p>
+  {% endif %}
+</section>
+
+{% if rail is none %}
+<section class="panel">
+  <h2>Choose a rail</h2>
+  <ul>
+  {% for item in rails %}
+    <li><a href="{{ url_for('rail.rail_form', rail_code=item.rail_code, branch=branch) }}">{{ item.rail_label }}</a>
+      — {{ item.owner_name or 'no owner recorded' }}{% if item.cover_name %}
+      (cover {{ item.cover_name }}){% endif %}
+      · {{ item.lines | length }} lines</li>
+  {% endfor %}
+  </ul>
+</section>
+{% else %}
+<form method="post" class="capture-form">
+  <input type="hidden" name="_csrf" value="{{ g.csrf_token }}">
+  <section class="panel common-fields">
+    <label>Rail<input value="{{ rail.rail_label }}" readonly></label>
+    <label>Count date<input type="date" name="count_date" max="{{ today }}"
+      value="{{ today }}" required></label>
+    <label>Time<input type="time" name="count_time"></label>
+    <label>Posting on behalf of (leave blank if you counted it yourself)
+      <input name="on_behalf_of" placeholder="{{ rail.owner_name or 'rail owner' }}"></label>
+  </section>
+  <p>Leave Pieces blank for a line you are not filing. A line that has sold
+     out is <strong>0</strong>, not blank.</p>
+  {% for line in rail.lines %}
+  <section class="panel">
+    <h2>{{ line.line_label }}</h2>
+    <label>Pieces<input type="number" min="0" inputmode="numeric"
+      name="pieces_{{ line.line_code }}"></label>
+    <label>Display — part of Pieces, not extra
+      <input type="number" min="0" value="0" name="display_{{ line.line_code }}"></label>
+    <label>Oldest tag
+      <select name="week_{{ line.line_code }}">
+        <option value="">Choose the oldest tag on this line</option>
+        {% for option in weeks %}
+        <option value="{{ option.week_start }}">{{ option.label }}</option>
+        {% endfor %}
+        <option value="older">Older / unknown week</option>
+      </select></label>
+    <label>Oldest qty — in pieces, never a percentage
+      <input type="number" min="0" value="0" name="oldest_{{ line.line_code }}"></label>
+    <label class="wide">Note<input name="note_{{ line.line_code }}"></label>
+  </section>
+  {% endfor %}
+  <button type="submit">Save count</button>
+</form>
+{% endif %}
+{% endblock %}

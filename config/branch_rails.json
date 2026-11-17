@@ -1,42 +1,871 @@
 {
-  "lae_5th_street": {
-    "staging_rail": null,
-    "clearance_rail": null,
-    "clearance_note": "No Special Price Rail — limited floor space. K1 stock is packed and transferred to Lae Malaita for sale on their Special rail.",
-    "source": "Joycelyn Alu, Supervisor, 8 September 2026",
-    "rails": [
-      { "no": 1,  "key": "shoes_sandals",       "code": "SHOE",    "label": "Shoes & Sandals",                   "items": "Shoes, sandals",                                  "owner": "" },
-      { "no": 2,  "key": "kids_girls_hanger",   "code": "KGHG",    "label": "Kids Girls (Hanger)",               "items": "Girls dress, jumpsuit, baby shirts, overall",      "owner": "" },
-      { "no": 3,  "key": "kids_girls_clip",     "code": "KGCL",    "label": "Kids Girls (Clip)",                 "items": "Girls tracksuits, girls long jeans, girls skirts", "owner": "" },
-      { "no": 4,  "key": "kids_boys_hanger",    "code": "KBHG",    "label": "Kids Boys (Hanger)",                "items": "Boys t-shirts, kids t-shirts, kids hooded",        "owner": "" },
-      { "no": 5,  "key": "kids_boys_clip",      "code": "KBCL",    "label": "Kids Boys (Clip)",                  "items": "Boys shorts, boys long jeans, boys cotton pants",  "owner": "" },
-      { "no": 6,  "key": "socks",               "code": "SOCK",    "label": "Socks",                             "items": "",                                                "owner": "" },
-      { "no": 7,  "key": "belts",               "code": "BELT",    "label": "Belts",                             "items": "",                                                "owner": "" },
-      { "no": 8,  "key": "soft_toys",           "code": "STOY",    "label": "Soft Toys",                         "items": "",                                                "owner": "" },
-      { "no": 9,  "key": "handbags",            "code": "HBAG",    "label": "Handbags",                          "items": "",                                                "owner": "" },
-      { "no": 10, "key": "beddings",            "code": "BEDD",    "label": "Beddings",                          "items": "",                                                "owner": "" },
-      { "no": 11, "key": "towels",              "code": "TOWL",    "label": "Towels",                            "items": "",                                                "owner": "" },
-      { "no": 12, "key": "hhr",                 "code": "HHR",     "label": "Household Rummage",                 "items": "Loose small household items — not garments",       "owner": "" },
-      { "no": 13, "key": "mens_cotton_pants",   "code": "MCTP",    "label": "Men's Cotton Pants",                "items": "",                                                "owner": "" },
-      { "no": 14, "key": "mens_shorts",         "code": "MSHT",    "label": "Men's Shorts",                      "items": "",                                                "owner": "" },
-      { "no": 15, "key": "reflectors",          "code": "RFLC",    "label": "Reflectors",                        "items": "",                                                "owner": "" },
-      { "no": 16, "key": "camouflage_army",     "code": "CAMA",    "label": "Camouflage / Army",                 "items": "Camouflage and army mix",                          "owner": "" },
-      { "no": 17, "key": "jackets",             "code": "MJKT",    "label": "Jackets",                           "items": "",                                                "owner": "" },
-      { "no": 18, "key": "mens_jeans_pants",    "code": "MJNP",    "label": "Men's Jeans Pants",                 "items": "",                                                "owner": "" },
-      { "no": 19, "key": "mens_tshirts",        "code": "MTSH",    "label": "Men's T-Shirts",                    "items": "",                                                "owner": "" },
-      { "no": 20, "key": "mens_collar_shirts",  "code": "MCSH",    "label": "Men's Collar Shirts",               "items": "",                                                "owner": "" },
-      { "no": 21, "key": "mens_cotton_flannel", "code": "MCTSH",   "label": "Men's Cotton & Flannel Shirts",     "items": "Cotton shirts, flannel shirts",                    "owner": "" },
-      { "no": 22, "key": "ladies_jeans",        "code": "LJNS",    "label": "Ladies Jeans",                      "items": "Colour jeans",                                     "owner": "" },
-      { "no": 23, "key": "ladies_capri",        "code": "LCAP",    "label": "Ladies Capri",                      "items": "Cotton capri pants",                               "owner": "" },
-      { "no": 24, "key": "ladies_shorts",       "code": "LSHR",    "label": "Ladies Shorts",                     "items": "Cut stylish (cut jean shorts), cotton shorts",      "owner": "" },
-      { "no": 25, "key": "ladies_skirts",       "code": "LSKT",    "label": "Ladies Skirts",                     "items": "Mini skirt, long skirt",                           "owner": "" },
-      { "no": 26, "key": "ladies_dresses",      "code": "LDRS",    "label": "Ladies Dresses",                    "items": "Long dress",                                       "owner": "" },
-      { "no": 27, "key": "ladies_mini_dress",   "code": "LMDR",    "label": "Ladies Mini Dress",                 "items": "",                                                "owner": "" },
-      { "no": 28, "key": "ladies_underwear",    "code": "LUND",    "label": "Ladies Underwear",                  "items": "",                                                "owner": "" },
-      { "no": 29, "key": "ladies_tops",         "code": "LTOP",    "label": "Ladies Tops & T-Shirts",            "items": "Tops and t-shirts counted as one category",        "owner": "" },
-      { "no": 30, "key": "ladies_silk_ls",      "code": "LSLK_LS", "label": "Ladies Silk Blouse — Long Sleeve",  "items": "", "protected": true, "owner": "" },
-      { "no": 31, "key": "ladies_silk_ss",      "code": "LSLK_SS", "label": "Ladies Silk Blouse — Short Sleeve", "items": "", "protected": true, "owner": "" },
-      { "no": 32, "key": "swimming_costume",    "code": "SWIM",    "label": "Swimming Costume",                  "items": "",                                                "owner": "" }
-    ]
-  }
+ "lae_5th_street": {
+  "staging_rail": null,
+  "clearance_rail": null,
+  "clearance_note": "No Special Price Rail \u2014 limited floor space. K1 stock is packed and transferred to Lae Malaita for sale on their Special rail.",
+  "source": "Joycelyn Alu, Supervisor, 8 September 2026",
+  "rails": [
+   {
+    "no": 1,
+    "key": "shoes_sandals",
+    "code": "SHOE",
+    "label": "Shoes & Sandals",
+    "items": "Shoes, sandals",
+    "owner": ""
+   },
+   {
+    "no": 2,
+    "key": "kids_girls_hanger",
+    "code": "KGHG",
+    "label": "Kids Girls (Hanger)",
+    "items": "Girls dress, jumpsuit, baby shirts, overall",
+    "owner": ""
+   },
+   {
+    "no": 3,
+    "key": "kids_girls_clip",
+    "code": "KGCL",
+    "label": "Kids Girls (Clip)",
+    "items": "Girls tracksuits, girls long jeans, girls skirts",
+    "owner": ""
+   },
+   {
+    "no": 4,
+    "key": "kids_boys_hanger",
+    "code": "KBHG",
+    "label": "Kids Boys (Hanger)",
+    "items": "Boys t-shirts, kids t-shirts, kids hooded",
+    "owner": ""
+   },
+   {
+    "no": 5,
+    "key": "kids_boys_clip",
+    "code": "KBCL",
+    "label": "Kids Boys (Clip)",
+    "items": "Boys shorts, boys long jeans, boys cotton pants",
+    "owner": ""
+   },
+   {
+    "no": 6,
+    "key": "socks",
+    "code": "SOCK",
+    "label": "Socks",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 7,
+    "key": "belts",
+    "code": "BELT",
+    "label": "Belts",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 8,
+    "key": "soft_toys",
+    "code": "STOY",
+    "label": "Soft Toys",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 9,
+    "key": "handbags",
+    "code": "HBAG",
+    "label": "Handbags",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 10,
+    "key": "beddings",
+    "code": "BEDD",
+    "label": "Beddings",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 11,
+    "key": "towels",
+    "code": "TOWL",
+    "label": "Towels",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 12,
+    "key": "hhr",
+    "code": "HHR",
+    "label": "Household Rummage",
+    "items": "Loose small household items \u2014 not garments",
+    "owner": ""
+   },
+   {
+    "no": 13,
+    "key": "mens_cotton_pants",
+    "code": "MCTP",
+    "label": "Men's Cotton Pants",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 14,
+    "key": "mens_shorts",
+    "code": "MSHT",
+    "label": "Men's Shorts",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 15,
+    "key": "reflectors",
+    "code": "RFLC",
+    "label": "Reflectors",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 16,
+    "key": "camouflage_army",
+    "code": "CAMA",
+    "label": "Camouflage / Army",
+    "items": "Camouflage and army mix",
+    "owner": ""
+   },
+   {
+    "no": 17,
+    "key": "jackets",
+    "code": "MJKT",
+    "label": "Jackets",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 18,
+    "key": "mens_jeans_pants",
+    "code": "MJNP",
+    "label": "Men's Jeans Pants",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 19,
+    "key": "mens_tshirts",
+    "code": "MTSH",
+    "label": "Men's T-Shirts",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 20,
+    "key": "mens_collar_shirts",
+    "code": "MCSH",
+    "label": "Men's Collar Shirts",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 21,
+    "key": "mens_cotton_flannel",
+    "code": "MCTSH",
+    "label": "Men's Cotton & Flannel Shirts",
+    "items": "Cotton shirts, flannel shirts",
+    "owner": ""
+   },
+   {
+    "no": 22,
+    "key": "ladies_jeans",
+    "code": "LJNS",
+    "label": "Ladies Jeans",
+    "items": "Colour jeans",
+    "owner": ""
+   },
+   {
+    "no": 23,
+    "key": "ladies_capri",
+    "code": "LCAP",
+    "label": "Ladies Capri",
+    "items": "Cotton capri pants",
+    "owner": ""
+   },
+   {
+    "no": 24,
+    "key": "ladies_shorts",
+    "code": "LSHR",
+    "label": "Ladies Shorts",
+    "items": "Cut stylish (cut jean shorts), cotton shorts",
+    "owner": ""
+   },
+   {
+    "no": 25,
+    "key": "ladies_skirts",
+    "code": "LSKT",
+    "label": "Ladies Skirts",
+    "items": "Mini skirt, long skirt",
+    "owner": ""
+   },
+   {
+    "no": 26,
+    "key": "ladies_dresses",
+    "code": "LDRS",
+    "label": "Ladies Dresses",
+    "items": "Long dress",
+    "owner": ""
+   },
+   {
+    "no": 27,
+    "key": "ladies_mini_dress",
+    "code": "LMDR",
+    "label": "Ladies Mini Dress",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 28,
+    "key": "ladies_underwear",
+    "code": "LUND",
+    "label": "Ladies Underwear",
+    "items": "",
+    "owner": ""
+   },
+   {
+    "no": 29,
+    "key": "ladies_tops",
+    "code": "LTOP",
+    "label": "Ladies Tops & T-Shirts",
+    "items": "Tops and t-shirts counted as one category",
+    "owner": ""
+   },
+   {
+    "no": 30,
+    "key": "ladies_silk_ls",
+    "code": "LSLK_LS",
+    "label": "Ladies Silk Blouse \u2014 Long Sleeve",
+    "items": "",
+    "protected": true,
+    "owner": ""
+   },
+   {
+    "no": 31,
+    "key": "ladies_silk_ss",
+    "code": "LSLK_SS",
+    "label": "Ladies Silk Blouse \u2014 Short Sleeve",
+    "items": "",
+    "protected": true,
+    "owner": ""
+   },
+   {
+    "no": 32,
+    "key": "swimming_costume",
+    "code": "SWIM",
+    "label": "Swimming Costume",
+    "items": "",
+    "owner": ""
+   }
+  ]
+ },
+ "luvalave": {
+  "staging_rail": "R04",
+  "staging_note": "Mixed rail. New stock from the pricing room lands here first; rail owners collect their items and it must be cleared to 0 by close of business. Owner: supervisor.",
+  "clearance_rail": "R08",
+  "clearance_note": "Clearance rail (formerly the Special rail). K1 singles counted per piece; K1 bundles counted as 1 per bundle. Only items already at K1 before a change tag go here.",
+  "source": "Wesley Ihene, 13 November 2026",
+  "rails": [
+   {
+    "no": 1,
+    "key": "kids_boys",
+    "code": "R01A",
+    "label": "Rail 01 Cat 1-2 \u2014 Kids Boys",
+    "items": "Trousers, T-shirts, flannel, jackets & hoodies",
+    "owner": "Koina Norave"
+   },
+   {
+    "no": 2,
+    "key": "ladies_jeans",
+    "code": "R01B",
+    "label": "Rail 01 Cat 3 \u2014 Ladies \u00be Jeans & Jeans Pants",
+    "items": "Stylish jeans, long jeans, 3/4 capri pants & 3/4 jeans",
+    "owner": "Erosy Kesu Samson"
+   },
+   {
+    "no": 3,
+    "key": "ladies_section_02",
+    "code": "R02",
+    "label": "Rail 02 \u2014 Ladies Section",
+    "items": "3/4 cotton, cotton shorts, skirts, long dress, mini dress, jumpsuit, nightwear",
+    "owner": "Amos Ababa"
+   },
+   {
+    "no": 4,
+    "key": "mens_cat_1_3",
+    "code": "R03A",
+    "label": "Rail 03 Cat 1-3 \u2014 Men Section",
+    "items": "Collar T-shirt, cotton shirt, round neck T-shirt, shorts, cotton pants, cargo pants",
+    "owner": "Max Aron"
+   },
+   {
+    "no": 5,
+    "key": "mens_cat_4_5",
+    "code": "R03B",
+    "label": "Rail 03 Cat 4-5 \u2014 Men Section",
+    "items": "Jackets, reflector, men jeans",
+    "owner": "Kesu lufi"
+   },
+   {
+    "no": 6,
+    "key": "mixed",
+    "code": "R04",
+    "label": "Rail 04 \u2014 Mixed (staging)",
+    "items": "New stock from the pricing room; cleared to 0 by close",
+    "owner": "Lisah Gane"
+   },
+   {
+    "no": 7,
+    "key": "jackets_camouflage",
+    "code": "R05",
+    "label": "Rail 05 \u2014 Jackets / Camouflage",
+    "items": "Ladies camouflage, ladies anorak",
+    "owner": "Akone Siwako"
+   },
+   {
+    "no": 8,
+    "key": "ladies_section_06",
+    "code": "R06",
+    "label": "Rail 06 \u2014 Ladies Section",
+    "items": "Ladies polo T-shirt, ladies tops",
+    "owner": "Emely Anno"
+   },
+   {
+    "no": 9,
+    "key": "kids_girls_beddings",
+    "code": "R07",
+    "label": "Rail 07 \u2014 Kids/Girls, Flannel & Beddings",
+    "items": "Kids girls, ladies flannels, ladies blouse, beddings",
+    "owner": "Junis Tanno"
+   },
+   {
+    "no": 10,
+    "key": "clearance",
+    "code": "R08",
+    "label": "Rail 08 \u2014 Clearance",
+    "items": "K1 bundles (per bundle), K1 singles (per piece)",
+    "owner": "Akone Siwako"
+   },
+   {
+    "no": 11,
+    "key": "till",
+    "code": "TILL",
+    "label": "Till Area",
+    "items": "Socks (new and old)",
+    "owner": "Lisah Gane"
+   }
+  ]
+ },
+ "lae_malaita": {
+  "staging_rail": "MIX",
+  "staging_note": "Mixed rail added 15/11/2026. New stock from the pricing room lands here first; rail owners collect their items and it must be cleared to 0 by close of business. Owner: supervisor.",
+  "clearance_rail": "CLR",
+  "clearance_note": "Clearance section (owner Nathan Moti). Bundles counted as 1 per bundle; K1 singles counted per piece.",
+  "source": "Renate Norman, supplied 14 November 2026, effective 13 November 2026",
+  "rails": [
+   {
+    "no": 1,
+    "key": "reflector",
+    "code": "R01",
+    "label": "Rail 01 \u2014 Reflector",
+    "items": "Reflector",
+    "owner": "Raymond Koyem"
+   },
+   {
+    "no": 2,
+    "key": "camouflage_socks",
+    "code": "R02",
+    "label": "Rail 02 \u2014 Camouflage / Socks",
+    "items": "Camouflage, socks, overall",
+    "owner": "Andrew Dick"
+   },
+   {
+    "no": 3,
+    "key": "mens_shorts",
+    "code": "R03",
+    "label": "Rail 03 \u2014 Men's Shorts",
+    "items": "Short trousers, shorts jeans, cargo shorts",
+    "owner": "Erone Bana"
+   },
+   {
+    "no": 4,
+    "key": "kids_boys",
+    "code": "R04",
+    "label": "Rail 04 \u2014 Kids Boys",
+    "items": "Shorts, pants, T-shirts",
+    "owner": "Samson Billy"
+   },
+   {
+    "no": 5,
+    "key": "towel_hhr_small",
+    "code": "R05",
+    "label": "Rail 05 \u2014 Towel / HHR small pcs",
+    "items": "Towels, HHR small pieces",
+    "owner": "Julie Yorkie"
+   },
+   {
+    "no": 6,
+    "key": "kids_girls_baby_hanger",
+    "code": "R06",
+    "label": "Rail 06 \u2014 Kids Girls & Baby Hanger",
+    "items": "Kids girls hanger, baby hanger",
+    "owner": "Julie Kere"
+   },
+   {
+    "no": 7,
+    "key": "sportswear_beachwear",
+    "code": "R07",
+    "label": "Rail 07 \u2014 Sportswear / Beachwear",
+    "items": "Sportswear, beachwear, swimming costumes",
+    "owner": "Erone Bana"
+   },
+   {
+    "no": 8,
+    "key": "mens_jeans",
+    "code": "R08",
+    "label": "Rail 08 \u2014 Men's Jeans",
+    "items": "Men's jeans",
+    "owner": "Matthew Manu"
+   },
+   {
+    "no": 9,
+    "key": "mens_collar",
+    "code": "R09",
+    "label": "Rail 09 \u2014 Men's T-shirt Collar",
+    "items": "Collar T-shirts, button shirts",
+    "owner": "Abilen Yawano"
+   },
+   {
+    "no": 10,
+    "key": "mens_tshirt_rn",
+    "code": "R10",
+    "label": "Rail 10 \u2014 Men's T-Shirt RN",
+    "items": "Round neck T-shirts",
+    "owner": "Amos Waizepo"
+   },
+   {
+    "no": 11,
+    "key": "beddings_hhr",
+    "code": "R11",
+    "label": "Rail 11 \u2014 Beddings / HHR",
+    "items": "Beddings, table cloth, HHR",
+    "owner": "Worthy Pokeap"
+   },
+   {
+    "no": 12,
+    "key": "ladies_dresses",
+    "code": "R12",
+    "label": "Rail 12 \u2014 Ladies Dresses",
+    "items": "Ladies dresses",
+    "owner": "Inah Kakimo"
+   },
+   {
+    "no": 13,
+    "key": "ladies_skinny_34_jeans",
+    "code": "R13",
+    "label": "Rail 13 \u2014 Ladies Skinny & 3/4 Jeans",
+    "items": "Skinny jeans, 3/4 jeans",
+    "owner": "Jesina Poknga"
+   },
+   {
+    "no": 14,
+    "key": "jackets",
+    "code": "R14",
+    "label": "Rail 14 \u2014 Jackets",
+    "items": "Jackets, men's flannel shirts",
+    "owner": "Kerry Iki"
+   },
+   {
+    "no": 15,
+    "key": "kids_girls_clip",
+    "code": "R15",
+    "label": "Rail 15 \u2014 Kids Girls Clip",
+    "items": "Kids girls clip items",
+    "owner": "Jerry Kell"
+   },
+   {
+    "no": 16,
+    "key": "ladies_tops_silk_singlet",
+    "code": "R16",
+    "label": "Rail 16 \u2014 Ladies Top, Silk Blouse, Singlet",
+    "items": "Tops, silk blouse, singlet",
+    "owner": "Shandy Essau"
+   },
+   {
+    "no": 17,
+    "key": "ladies_tshirt_mix",
+    "code": "R17",
+    "label": "Rail 17 \u2014 Ladies T-Shirt Mix",
+    "items": "Ladies T-shirt mix",
+    "owner": "Shandy Essau"
+   },
+   {
+    "no": 18,
+    "key": "ladies_skirt",
+    "code": "R18",
+    "label": "Rail 18 \u2014 Ladies Skirt",
+    "items": "Ladies skirts",
+    "owner": "Movzii Tuwasa"
+   },
+   {
+    "no": 19,
+    "key": "ladies_shorts",
+    "code": "R19",
+    "label": "Rail 19 \u2014 Ladies Shorts",
+    "items": "Ladies shorts",
+    "owner": "Anita Tangoi"
+   },
+   {
+    "no": 20,
+    "key": "leggings",
+    "code": "R20",
+    "label": "Rail 20 \u2014 Leggings",
+    "items": "Leggings",
+    "owner": "Inah Kakimo"
+   },
+   {
+    "no": 21,
+    "key": "mens_cotton_pants",
+    "code": "R21",
+    "label": "Rail 21 \u2014 Men's Cotton Pants",
+    "items": "Men's cotton pants",
+    "owner": "Braziel Mania"
+   },
+   {
+    "no": 22,
+    "key": "ladies_cotton_capri",
+    "code": "R22",
+    "label": "Rail 22 \u2014 Ladies Cotton & Capri Pants",
+    "items": "Cotton pants, capri pants",
+    "owner": "Medlyn Mathias"
+   },
+   {
+    "no": 23,
+    "key": "ladies_bra_underwear",
+    "code": "R23",
+    "label": "Rail 23 \u2014 Ladies Bra / Underwear",
+    "items": "Bra, underwear",
+    "owner": "Tabitha Lonobin"
+   },
+   {
+    "no": 24,
+    "key": "shoe_shop",
+    "code": "SHOE",
+    "label": "Shoe Shop",
+    "items": "Shoes",
+    "owner": "Hendry Ambiu"
+   },
+   {
+    "no": 25,
+    "key": "clearance",
+    "code": "CLR",
+    "label": "Clearance",
+    "items": "Bundles (per bundle), K1 singles (per piece)",
+    "owner": "Nathan Moti"
+   },
+   {
+    "no": 26,
+    "key": "mixed",
+    "code": "MIX",
+    "label": "Mixed Rail (staging)",
+    "items": "New stock from the pricing room; cleared to 0 by close",
+    "owner": "Renate Norman"
+   }
+  ]
+ },
+ "bena_road": {
+  "staging_rail": "R25",
+  "staging_note": "Mixed rail. New stock from the pricing room lands here; rail owners collect their items; cleared to 0 by close of business. Owner: supervisor (Jenny Peter, Management 16/11/2026).",
+  "clearance_rail": "R26",
+  "clearance_note": "Main clearance rail (owner Jayson Bill). K1 bundles counted 1 per bundle, K1 singles per piece, K2 bags 1 per bag. The shoe shop is a separate room and has its own clearance rail SCLR (owner Andrew Gumuli).",
+  "source": "Jenny Peter (Acting Supervisor), confirmed 16 November 2026",
+  "rails": [
+   {
+    "no": 1,
+    "key": "kids_boys_1",
+    "code": "R01",
+    "label": "Rail 01 \u2014 Kids Boys",
+    "items": "Kids jeans, shorts, underwear, socks, polo shorts, beach wear, cargo pants",
+    "owner": "Philemon Bill"
+   },
+   {
+    "no": 2,
+    "key": "kids_boys_2",
+    "code": "R02",
+    "label": "Rail 02 \u2014 Kids Boys",
+    "items": "Kids T-shirts, button shirts, hoodies, sweaters, jackets",
+    "owner": "Philemon Bill"
+   },
+   {
+    "no": 3,
+    "key": "ladies_bedding",
+    "code": "R03",
+    "label": "Rail 03 \u2014 Sexy shorts / Singlets / Pillow cases",
+    "items": "Sexy shorts, ladies singlets, aprons, pillow cases",
+    "owner": "Lornah Agopie"
+   },
+   {
+    "no": 4,
+    "key": "bedding",
+    "code": "R04",
+    "label": "Rail 04 \u2014 Bedding",
+    "items": "Blankets, bedsheets",
+    "owner": "Lornah Agopie"
+   },
+   {
+    "no": 5,
+    "key": "ladies_dress",
+    "code": "R05",
+    "label": "Rail 05 \u2014 Ladies Dress",
+    "items": "Ladies dress",
+    "owner": "Lornah Agopie"
+   },
+   {
+    "no": 6,
+    "key": "ladies_shirts_6",
+    "code": "R06",
+    "label": "Rail 06 \u2014 Ladies Long Sleeves / Button Shirts",
+    "items": "Ladies long sleeves & blouses, button shirts",
+    "owner": "Bilison Yomba"
+   },
+   {
+    "no": 7,
+    "key": "ladies_shirts_7",
+    "code": "R07",
+    "label": "Rail 07 \u2014 Ladies Tie / Collar Shirts",
+    "items": "Ladies tie shirts, collar shirts",
+    "owner": "Bilison Yomba"
+   },
+   {
+    "no": 8,
+    "key": "ladies_34_jeans",
+    "code": "R08",
+    "label": "Rails 08\u201309 \u2014 Ladies 3/4 Jeans",
+    "items": "Ladies 3/4 jeans (spans rails 8 and 9)",
+    "owner": "Wani Mimio"
+   },
+   {
+    "no": 9,
+    "key": "ladies_jeans_pants",
+    "code": "R10",
+    "label": "Rails 09\u201311 \u2014 Ladies Jeans Pants",
+    "items": "Ladies jeans pants (spans rails 9, 10 and 11)",
+    "owner": "Wani Mimio"
+   },
+   {
+    "no": 10,
+    "key": "beach_polo",
+    "code": "R11",
+    "label": "Rail 11 \u2014 Beach Wear / Polo Shorts",
+    "items": "Beach wear, polo shorts",
+    "owner": "Wani Mimio"
+   },
+   {
+    "no": 11,
+    "key": "mens_shorts",
+    "code": "R12",
+    "label": "Rail 12 \u2014 Men's Shorts",
+    "items": "Men's shorts",
+    "owner": "Wani Mimio"
+   },
+   {
+    "no": 12,
+    "key": "mens_cotton_13",
+    "code": "R13",
+    "label": "Rail 13 \u2014 Men's Cotton Pants",
+    "items": "Men's cotton pants",
+    "owner": "Anisi Johoro"
+   },
+   {
+    "no": 13,
+    "key": "mens_cotton_14",
+    "code": "R14",
+    "label": "Rail 14 \u2014 Men's Cotton Pants",
+    "items": "Men's cotton pants",
+    "owner": "Anisi Johoro"
+   },
+   {
+    "no": 14,
+    "key": "mens_jeans",
+    "code": "R15",
+    "label": "Rail 15 \u2014 Men's Jeans",
+    "items": "Men's jeans",
+    "owner": "Anisi Johoro"
+   },
+   {
+    "no": 15,
+    "key": "yakka",
+    "code": "R16",
+    "label": "Rail 16 \u2014 Yakka Trousers",
+    "items": "Yakka trousers",
+    "owner": "Anisi Johoro"
+   },
+   {
+    "no": 16,
+    "key": "ladies_pants_shorts",
+    "code": "R17",
+    "label": "Rail 17 \u2014 Leggings / Ladies Shorts",
+    "items": "Leggings, jogging pants, ladies shorts, army pants",
+    "owner": "Amos Nobert"
+   },
+   {
+    "no": 17,
+    "key": "cotton_capri_night",
+    "code": "R18",
+    "label": "Rail 18 \u2014 Cotton Pants / Capri / Nightwear",
+    "items": "Ladies cotton pants, cotton capri, nightwear",
+    "owner": "Amos Nobert"
+   },
+   {
+    "no": 18,
+    "key": "skirts_19",
+    "code": "R19",
+    "label": "Rail 19 \u2014 Skirts",
+    "items": "Ladies skirts",
+    "owner": "Tracey Dominic"
+   },
+   {
+    "no": 19,
+    "key": "skirts_20",
+    "code": "R20",
+    "label": "Rail 20 \u2014 Skirts",
+    "items": "Ladies skirts",
+    "owner": "Tracey Dominic"
+   },
+   {
+    "no": 20,
+    "key": "bra_underwear",
+    "code": "R21",
+    "label": "Rail 21 \u2014 Bra / Underwear",
+    "items": "Bra, ladies underwear",
+    "owner": "Tracey Dominic"
+   },
+   {
+    "no": 21,
+    "key": "mens_tshirt_collar",
+    "code": "R22",
+    "label": "Rail 22 \u2014 Men's T-shirt Collars",
+    "items": "Men's T-shirt collars",
+    "owner": "Isaac Raymond"
+   },
+   {
+    "no": 22,
+    "key": "mens_shirts",
+    "code": "R23",
+    "label": "Rail 23 \u2014 Men's Shirts",
+    "items": "Round neck, button shirts, army shirts, Yakka shirts",
+    "owner": "Isaac Raymond"
+   },
+   {
+    "no": 23,
+    "key": "cream",
+    "code": "R24",
+    "label": "Rail 24 \u2014 Cream",
+    "items": "Cream jeans, cotton long pants, army and Yakka trousers, cargo pants, cold shirts",
+    "owner": "Isaac Raymond"
+   },
+   {
+    "no": 24,
+    "key": "mixed",
+    "code": "R25",
+    "label": "Rail 25 \u2014 Mixed Rail",
+    "items": "New stock from the pricing room; cleared to 0 by close",
+    "owner": "Jenny Peter"
+   },
+   {
+    "no": 25,
+    "key": "clearance",
+    "code": "R26",
+    "label": "Rail 26 \u2014 Clearance",
+    "items": "K1 bundles, K1 singles, K2 bags",
+    "owner": "Jayson Bill"
+   },
+   {
+    "no": 26,
+    "key": "kids_girls_clip",
+    "code": "R27",
+    "label": "Rail 27 \u2014 Kids Girls Clip",
+    "items": "Sexy shorts, sportswear, track suits, jeans, tights",
+    "owner": "Reynold John"
+   },
+   {
+    "no": 27,
+    "key": "kids_girls_clip_hanger",
+    "code": "R28",
+    "label": "Rail 28 \u2014 Kids Girls Clip & Hanger",
+    "items": "T-shirts, shirts, blouses, dresses, skirts",
+    "owner": "Reynold John"
+   },
+   {
+    "no": 28,
+    "key": "kids_girls_hanger",
+    "code": "R29",
+    "label": "Rail 29 \u2014 Kids Girls Hanger",
+    "items": "Coats, over head, jump suits, long hand shirts",
+    "owner": "Reynold John"
+   },
+   {
+    "no": 29,
+    "key": "reflectors_jackets",
+    "code": "R30",
+    "label": "Rail 30 \u2014 Reflectors / Jackets",
+    "items": "Reflector jackets, vests, shirts; zipper jackets",
+    "owner": "Otto Simon"
+   },
+   {
+    "no": 30,
+    "key": "zipper_jackets",
+    "code": "R31",
+    "label": "Rail 31 \u2014 Zipper Jackets",
+    "items": "Zipper jackets with and without hoods",
+    "owner": "Otto Simon"
+   },
+   {
+    "no": 31,
+    "key": "puffer_zipper",
+    "code": "R32",
+    "label": "Rail 32 \u2014 Puffer / Zipper Jackets",
+    "items": "Puffer and zipper jackets",
+    "owner": "Otto Simon"
+   },
+   {
+    "no": 32,
+    "key": "long_dress",
+    "code": "R33",
+    "label": "Rail 33 \u2014 Long Dress",
+    "items": "Ladies long dress",
+    "owner": "Ruben Gumulihe"
+   },
+   {
+    "no": 33,
+    "key": "short_dress_jackets",
+    "code": "R34",
+    "label": "Rail 34 \u2014 Short Dress / Jump Suits / Jackets",
+    "items": "Ladies short dress, jump suits, jackets",
+    "owner": "Ruben Gumulihe"
+   },
+   {
+    "no": 34,
+    "key": "shoe_shop",
+    "code": "SHOE",
+    "label": "Shoe Shop",
+    "items": "Shoes, sandals, socks, belts and other lines (separate room)",
+    "owner": "Andrew Gumuli"
+   },
+   {
+    "no": 35,
+    "key": "shoe_clearance",
+    "code": "SCLR",
+    "label": "Shoe Shop Clearance",
+    "items": "Shoe-shop clearance: sandals, shoes, slippers, belts, caps, bags, tea towels, dolls, bigger sizes",
+    "owner": "Andrew Gumuli"
+   }
+  ]
+ }
 }
