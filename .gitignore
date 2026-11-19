@@ -1,5 +1,7 @@
 __pycache__/
 *.py[cod]
+*.bak*
+*.orig*
 .venv/
 .env
 .DS_Store
