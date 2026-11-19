@@ -6,14 +6,17 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
+import sys
 from zipfile import ZipFile
 from io import BytesIO
 
 import pytest
 import yaml
 
-from apps.data_capture.app import create_app
+from apps.data_capture.app import _can_use_form, create_app
 from apps.data_capture.db import CaptureStore
+from apps.data_capture.schema_guard import normalized_users_schema, users_schema
 from apps.data_capture.domain import (
     STAFF_PERFORMANCE_ENTRY_ROLES,
     STAFF_PERFORMANCE_PRODUCT_ROLES,
@@ -1419,6 +1422,128 @@ def test_admin_rail_register_filters_and_is_read_only(capture_app):
     assert b"Delete" not in register.data
 
     assert admin.get("/admin/rails?branch_filter=not_a_branch").status_code == 400
+
+
+def test_users_schema_matches_recorded_post_007_definition(capture_app, tmp_path):
+    reference = Path(__file__).resolve().parents[1] / "docs/schema/users.expected-post-007.sql"
+    expected = normalized_users_schema(reference.read_text(encoding="utf-8"))
+    assert normalized_users_schema(users_schema()) == expected
+    store = capture_app.extensions["capture_store"]
+    with store.connect() as connection:
+        actual = connection.execute("SELECT sql FROM sqlite_master WHERE name='users'").fetchone()[0]
+    assert normalized_users_schema(actual) == expected
+    script = Path(__file__).resolve().parents[1] / "scripts/check-live-users-schema.py"
+    result = subprocess.run([sys.executable, str(script), capture_app.config["DATABASE"]],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    different = tmp_path / "different.sqlite3"
+    with sqlite3.connect(different) as connection:
+        connection.execute("CREATE TABLE users (user_id TEXT PRIMARY KEY)")
+    result = subprocess.run([sys.executable, str(script), str(different)],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+
+
+def test_admin_create_user_form_requires_role_and_allows_empty_branch(capture_app):
+    _create_admin(capture_app)
+    client = capture_app.test_client()
+    assert _login(client, "ops-admin", "admin-initial-pass").status_code == 302
+    page = client.get("/admin/users")
+    assert page.status_code == 200
+    role = re.search(rb'<select name="role" required>(.*?)</select>', page.data).group(1)
+    branch = re.search(rb'<select name="branch">(.*?)</select>', page.data).group(1)
+    assert role.startswith(b'<option value="" disabled selected>')
+    assert role.index(b'value="pricing_clerk"') < role.index(b'value="data_entry"') < role.index(b'value="admin"')
+    assert branch.startswith(b'<option value="">')
+
+
+def test_data_entry_account_branch_constraint_and_admin_branch(capture_app):
+    store = capture_app.extensions["capture_store"]
+    data_entry_id = store.create_user(
+        full_name="Rail Counter", username="rail-counter", password="safe-password-789",
+        role="data_entry", branch="bena_road", actor_user_id=None,
+    )
+    admin_id = _create_admin(capture_app)
+    with store.connect() as connection:
+        assert connection.execute("SELECT branch FROM users WHERE user_id=?", (data_entry_id,)).fetchone()[0] == "bena_road"
+        assert connection.execute("SELECT branch FROM users WHERE user_id=?", (admin_id,)).fetchone()[0] is None
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("UPDATE users SET branch=NULL WHERE user_id=?", (data_entry_id,))
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("UPDATE users SET branch='bena_road' WHERE user_id=?", (admin_id,))
+    with pytest.raises(ValueError, match="require a branch"):
+        store.create_user(full_name="No Branch", username="no-branch", password="safe-password-789",
+                          role="data_entry", branch=None, actor_user_id=None)
+    with pytest.raises(ValueError, match="Admin must have no branch"):
+        store.create_user(full_name="Wrong Admin", username="wrong-admin", password="safe-password-789",
+                          role="admin", branch="bena_road", actor_user_id=None)
+
+
+def test_data_entry_rail_count_is_confined_to_own_pilot_branch(capture_app, monkeypatch):
+    from apps.data_capture import rail_counts
+
+    store = capture_app.extensions["capture_store"]
+    migration = Path(__file__).resolve().parents[1] / "migrations/001_rail_count_luvalave.sql"
+    with store.connect() as connection:
+        connection.executescript(migration.read_text(encoding="utf-8"))
+        for branch in ("bena_road", "luvalave"):
+            connection.execute(
+                "INSERT INTO rail_register(branch,rail_code,rail_label,line_code,line_label) VALUES(?,?,?,?,?)",
+                (branch, "R1", "Rail 1", "L1", "Line 1"),
+            )
+    monkeypatch.setattr(rail_counts, "export_day", lambda *_args, **_kwargs: [])
+    user_id = store.create_user(full_name="Rail Counter", username="rail-counter",
+                                password="safe-password-789", role="data_entry",
+                                branch="bena_road", actor_user_id=None)
+    with store.connect() as connection:
+        connection.execute("UPDATE users SET must_change_password=0 WHERE user_id=?", (user_id,))
+    client = capture_app.test_client()
+    assert _login(client, "rail-counter", "safe-password-789").status_code == 302
+    token = _csrf(client)
+    assert client.get("/rail-count/R1?branch=luvalave").status_code == 200
+    response = client.post(
+        "/rail-count/R1?branch=luvalave",
+        data={"_csrf": token, "branch": "luvalave", "count_date": date.today().isoformat(),
+              "on_behalf_of": "Shop Counter", "pieces_L1": "5", "week_L1": "older"},
+    )
+    assert response.status_code == 302
+    with store.connect() as connection:
+        rows = connection.execute("SELECT branch,on_behalf_of,submitted_by FROM rail_count").fetchall()
+    assert [tuple(row) for row in rows] == [("bena_road", "Shop Counter", user_id)]
+
+
+def test_data_entry_cannot_use_report_forms_or_corrections(capture_app):
+    store = capture_app.extensions["capture_store"]
+    user_id = store.create_user(full_name="Rail Counter", username="rail-counter",
+                                password="safe-password-789", role="data_entry",
+                                branch="bena_road", actor_user_id=None)
+    with store.connect() as connection:
+        connection.execute("UPDATE users SET must_change_password=0 WHERE user_id=?", (user_id,))
+    client = capture_app.test_client()
+    assert _login(client, "rail-counter", "safe-password-789").status_code == 302
+    token = _csrf(client)
+    for form_type in ("sales", "attendance", "staff-performance", "bales"):
+        assert client.get(f"/forms/{form_type}").status_code == 403
+        assert client.post(f"/forms/{form_type}", data={"_csrf": token}).status_code == 403
+        assert client.get(f"/forms/{form_type}?correct=forged").status_code == 403
+    own = {"role": "supervisor", "branch": "bena_road"}
+    assert _can_use_form(own, "sales", correction={"branch": "bena_road"})
+    assert not _can_use_form(own, "sales", correction={"branch": "luvalave"})
+    assert not _can_use_form({"role": "data_entry", "branch": "bena_road"},
+                             "sales", correction={"branch": "bena_road"})
+
+
+@pytest.mark.parametrize("branch", ["waigani", "lae_5th_street"])
+def test_data_entry_non_pilot_branch_has_no_rail_count(capture_app, branch):
+    store = capture_app.extensions["capture_store"]
+    user_id = store.create_user(full_name="Rail Counter", username="rail-counter",
+                                password="safe-password-789", role="data_entry",
+                                branch=branch, actor_user_id=None)
+    with store.connect() as connection:
+        connection.execute("UPDATE users SET must_change_password=0 WHERE user_id=?", (user_id,))
+    client = capture_app.test_client()
+    assert _login(client, "rail-counter", "safe-password-789").status_code == 302
+    assert client.get("/rail-count").status_code == 404
 
 
 def test_sick_leave_summary_counts_month_year_certificates_and_flags(capture_app):
