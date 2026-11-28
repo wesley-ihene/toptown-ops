@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}
+<h1>Best Seller Points – {{ branch }}</h1>
+<form method="get">
+  <input type="hidden" name="branch" value="{{ branch }}">
+  <label>Week
+    <select name="week">
+      {% for w in weeks %}
+      <option value="{{ w.week_start }}" {% if result and w.week_start == result.week_start %}selected{% endif %}>{{ w.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Show</button>
+</form>
+{% if result %}
+  {% if not result.review_week_start %}
+    <p>No oldest tag is set for this week.</p>
+  {% else %}
+    <p>Oldest tag reviewed: <strong>{{ result.review_colour }}</strong> ({{ result.review_week_start }}).
+       Counts {{ result.window_start }} to {{ result.window_end }}{% if result.in_progress %} – week in progress{% endif %}.</p>
+    <p><em>Movement is worked out from rail counts, not till sales. Change tags, clearance and rags are not yet deducted.</em></p>
+    <table>
+      <tr><th>Rank</th><th>Rail</th><th>Owner</th><th>Start</th><th>End</th><th>Sold</th><th>%</th><th>Points</th></tr>
+      {% for r in result.rails %}
+      <tr>
+        <td>{{ r.rank or "–" }}</td>
+        <td>{{ r.rail_code }} {{ r.rail_label }}</td>
+        <td>{{ r.owner_name or "?" }}</td>
+        <td>{{ r.start_qty }}</td><td>{{ r.end_qty }}</td><td>{{ r.sold_qty }}</td>
+        <td>{% if r.score is not none %}{{ (r.score * 100)|round|int }}%{% else %}–{% endif %}</td>
+        <td>{{ r.points }}{% if not r.eligible %} (under 5){% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if result.unscored %}
+    <h3>Not scored</h3>
+    <ul>{% for u in result.unscored %}<li>{{ u.rail_code }} {{ u.line_code }} – {{ u.reason }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+{% endif %}
+<h2>{{ month }} totals</h2>
+<table>
+  <tr><th>Staff</th><th>Points</th></tr>
+  {% for t in totals %}<tr><td>{{ t.owner_name }}</td><td>{{ t.points }}</td></tr>{% endfor %}
+</table>
+<h2>WhatsApp message</h2>
+<pre style="white-space: pre-wrap">{{ message }}</pre>
+{% endblock %}
