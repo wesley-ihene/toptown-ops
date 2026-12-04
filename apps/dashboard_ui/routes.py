@@ -1053,7 +1053,7 @@ def _render_oldest_tag_view(week: Mapping[str, Any] | None) -> str:
                        line.get("reported_colour") for line in rail["line_details"])
                    else None),
             number(rail["start_qty"] if rail["lines"] else None),
-            (lambda st: "Not moving" if "Not moving" in st else "Not counted" if "Not counted" in st else "Moving" if "Moving" in st else "Cleared" if st else "&ndash;")([l.get("status") for l in rail["line_details"] if l.get("status")]),
+            (lambda st: "Oldest increased" if "Oldest increased" in st else "Not moving" if "Not moving" in st else "Not counted" if "Not counted" in st else "Moving" if "Moving" in st else "Cleared" if st else "&ndash;")([l.get("status") for l in rail["line_details"] if l.get("status")]),
         ) for rail in rails
     ) or '<tr><td colspan="6">No rail totals available.</td></tr>'
     return (
