@@ -114,6 +114,9 @@
       </select></label>
     <label>Oldest qty — in pieces, never a percentage
       <input type="number" min="0" value="0" name="oldest_{{ line.line_code }}"></label>
+    <label>Removed from oldest tag today (change tag / clearance / rag)
+      <input type="number" min="0" inputmode="numeric"
+        name="removed_{{ line.line_code }}"></label>
     <label class="wide">Note<input name="note_{{ line.line_code }}"></label>
   </section>
   {% endfor %}

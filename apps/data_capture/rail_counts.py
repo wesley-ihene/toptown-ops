@@ -192,6 +192,9 @@ def submit(
         pieces = _int(line.get("pieces"), label + " pieces", errors)
         display = _int(line.get("display") or 0, label + " display", errors)
         oldest_qty = _int(line.get("oldest_qty") or 0, label + " oldest qty", errors)
+        removed_oldest_qty = _int(
+            line.get("removed_oldest_qty") or 0, label + " removed from oldest tag", errors
+        )
         week = (line.get("oldest_tag_week") or "").strip()
         if not week:
             errors.append("%s: oldest tag week must be chosen." % label)
@@ -200,7 +203,7 @@ def submit(
         if not unknown and week not in known_weeks:
             errors.append("%s: tag week %s is not in the colour calendar." % (label, week))
             continue
-        if pieces is None or display is None or oldest_qty is None:
+        if pieces is None or display is None or oldest_qty is None or removed_oldest_qty is None:
             continue
         if display > pieces:
             errors.append("%s: display %d cannot exceed pieces %d." % (label, display, pieces))
@@ -220,6 +223,7 @@ def submit(
                 "oldest_tag_week": None if unknown else week,
                 "oldest_tag_unknown": unknown,
                 "oldest_qty": oldest_qty,
+                "removed_oldest_qty": removed_oldest_qty,
                 "note_verbatim": (line.get("note") or "").strip() or None,
                 "unresolved_line": 0 if line_code else 1,
             }
@@ -236,16 +240,16 @@ def submit(
             INSERT INTO rail_count (
                 count_id, branch, rail_code, line_code, line_text_raw,
                 count_date, count_time, pieces, display,
-                oldest_tag_week, oldest_tag_unknown, oldest_qty,
+                oldest_tag_week, oldest_tag_unknown, oldest_qty, removed_oldest_qty,
                 note_verbatim, submitted_by, counted_by_staff_id,
                 on_behalf_of, unresolved_line, version, created_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)
             """,
             (
                 count_id, branch, row["rail_code"], row["line_code"],
                 row["line_text_raw"], count_date, count_time, row["pieces"],
                 row["display"], row["oldest_tag_week"], row["oldest_tag_unknown"],
-                row["oldest_qty"], row["note_verbatim"], submitted_by,
+                row["oldest_qty"], row["removed_oldest_qty"], row["note_verbatim"], submitted_by,
                 counted_by_staff_id, on_behalf_of, row["unresolved_line"],
                 _utc_now(),
             ),

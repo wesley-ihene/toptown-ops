@@ -22,6 +22,7 @@ def _db():
         version INTEGER DEFAULT 1);
     """)
     c.executescript((ROOT / "migrations" / "006_points_review_week.sql").read_text())
+    c.executescript((ROOT / "migrations" / "012_rail_count_removed_oldest.sql").read_text())
     c.executemany("INSERT INTO tag_week_calendar (week_start, week_end, colour) VALUES (?,?,?)", [
         ("2026-10-24", "2026-10-30", "Milky White"),
         ("2026-10-31", "2026-11-06", "Orange"),
@@ -81,6 +82,26 @@ class RailPointsTest(unittest.TestCase):
         self.assertFalse(r01["eligible"])
         self.assertEqual(r01["points"], 0)
 
+
+    def test_removed_deducted_within_week_and_floored(self):
+        c = _db()
+        c.execute("UPDATE rail_count SET oldest_qty = 20 WHERE rail_code = 'R01' AND count_date = '2026-11-27'")
+        c.execute("UPDATE rail_count SET oldest_qty = 10 WHERE rail_code = 'R01' AND count_date = '2026-12-04'")
+        c.execute("UPDATE rail_count SET removed_oldest_qty = 6 WHERE rail_code = 'R01' AND count_date = '2026-12-04'")
+        rail = next(r for r in rp.compute_week(c, "luvalave", "2026-11-28", today="2026-12-05")["rails"]
+                    if r["rail_code"] == "R01")
+        self.assertEqual((rail["removed_qty"], rail["sold_qty"]), (6, 4))
+        c.execute("UPDATE rail_count SET removed_oldest_qty = 15 WHERE rail_code = 'R01' AND count_date = '2026-12-04'")
+        rail = next(r for r in rp.compute_week(c, "luvalave", "2026-11-28", today="2026-12-05")["rails"]
+                    if r["rail_code"] == "R01")
+        self.assertEqual((rail["removed_qty"], rail["sold_qty"]), (15, 0))
+
+    def test_removed_on_start_snapshot_is_not_counted(self):
+        c = _db()
+        c.execute("UPDATE rail_count SET removed_oldest_qty = 8 WHERE rail_code = 'R01' AND count_date = '2026-11-27'")
+        rail = next(r for r in rp.compute_week(c, "luvalave", "2026-11-28", today="2026-12-05")["rails"]
+                    if r["rail_code"] == "R01")
+        self.assertEqual((rail["removed_qty"], rail["sold_qty"]), (0, 5))
 
 if __name__ == "__main__":
     unittest.main()

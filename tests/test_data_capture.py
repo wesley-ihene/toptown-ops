@@ -1486,6 +1486,7 @@ def test_data_entry_rail_count_is_confined_to_own_pilot_branch(capture_app, monk
     migration = Path(__file__).resolve().parents[1] / "migrations/001_rail_count_luvalave.sql"
     with store.connect() as connection:
         connection.executescript(migration.read_text(encoding="utf-8"))
+        connection.executescript((migration.parent / "012_rail_count_removed_oldest.sql").read_text(encoding="utf-8"))
         for branch in ("bena_road", "luvalave"):
             connection.execute(
                 "INSERT INTO rail_register(branch,rail_code,rail_label,line_code,line_label) VALUES(?,?,?,?,?)",
@@ -1500,16 +1501,30 @@ def test_data_entry_rail_count_is_confined_to_own_pilot_branch(capture_app, monk
     client = capture_app.test_client()
     assert _login(client, "rail-counter", "safe-password-789").status_code == 302
     token = _csrf(client)
-    assert client.get("/rail-count/R1?branch=luvalave").status_code == 200
+    form = client.get("/rail-count/R1?branch=luvalave")
+    assert form.status_code == 200
+    assert b"Removed from oldest tag today" in form.data
     response = client.post(
         "/rail-count/R1?branch=luvalave",
         data={"_csrf": token, "branch": "luvalave", "count_date": date.today().isoformat(),
-              "on_behalf_of": "Shop Counter", "pieces_L1": "5", "week_L1": "older"},
+              "on_behalf_of": "Shop Counter", "pieces_L1": "5", "week_L1": "older",
+              "removed_L1": ""},
     )
     assert response.status_code == 302
     with store.connect() as connection:
-        rows = connection.execute("SELECT branch,on_behalf_of,submitted_by FROM rail_count").fetchall()
-    assert [tuple(row) for row in rows] == [("bena_road", "Shop Counter", user_id)]
+        rows = connection.execute("SELECT branch,on_behalf_of,submitted_by,removed_oldest_qty FROM rail_count").fetchall()
+    assert [tuple(row) for row in rows] == [("bena_road", "Shop Counter", user_id, 0)]
+
+    rejected = client.post(
+        "/rail-count/R1",
+        data={"_csrf": token, "count_date": date.today().isoformat(),
+              "on_behalf_of": "Shop Counter", "pieces_L1": "5", "week_L1": "older",
+              "removed_L1": "-1"},
+    )
+    assert rejected.status_code == 200
+    assert b"removed from oldest tag: must be 0 or more" in rejected.data
+    with store.connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM rail_count").fetchone()[0] == 1
 
 
 def test_data_entry_cannot_use_report_forms_or_corrections(capture_app):

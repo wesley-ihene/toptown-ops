@@ -1,7 +1,7 @@
 """Best Seller Points - weekly oldest-tag sell-through per rail.
 
-Movement is inferred from rail counts, not till sales. Change tags,
-clearance moves and rags are not yet deducted (step 2).
+Movement is inferred from rail counts, with change tags, clearance moves,
+and rags deducted from the oldest-tag sell-through.
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def compute_week(connection, branch, week_start, today=None):
     rows = connection.execute(
         """
         SELECT rc.rail_code, rc.line_code, rc.count_date,
-               rc.oldest_tag_week, rc.oldest_qty
+               rc.oldest_tag_week, rc.oldest_qty, rc.removed_oldest_qty
           FROM rail_count rc
          WHERE rc.branch = ? AND rc.count_date BETWEEN ? AND ?
            AND rc.line_code IS NOT NULL
@@ -143,15 +143,18 @@ def compute_week(connection, branch, week_start, today=None):
                                        "reason": "oldest tag not reported at end of week"})
             continue
         agg = per_rail.setdefault(rail, {"rail_code": rail, "start_qty": 0,
-                                         "end_qty": 0, "lines": 0})
+                                         "end_qty": 0, "removed_qty": 0, "lines": 0})
         agg["start_qty"] += start_row["oldest_qty"]
         agg["end_qty"] += end
+        agg["removed_qty"] += sum(
+            r["removed_oldest_qty"] for r in items if r["count_date"] >= week_start
+        )
         agg["lines"] += 1
 
     owners = _owners(connection, branch)
     rails = []
     for agg in per_rail.values():
-        agg["sold_qty"] = max(0, agg["start_qty"] - agg["end_qty"])
+        agg["sold_qty"] = max(0, agg["start_qty"] - agg["end_qty"] - agg["removed_qty"])
         agg["eligible"] = agg["start_qty"] >= MIN_START
         agg["score"] = agg["sold_qty"] / agg["start_qty"] if agg["start_qty"] else None
         agg.update(owners.get(agg["rail_code"], {"rail_label": agg["rail_code"],
@@ -242,9 +245,9 @@ def main(argv=None):
         print(whatsapp_text(result, month_totals(connection, args.branch, month, today), month))
         print("\n--- detail ---")
         for r in result["rails"]:
-            print("%-5s %-22s start %3d end %3d sold %3d %s pts %d%s" % (
+            print("%-5s %-22s start %3d end %3d removed %3d sold %3d %s pts %d%s" % (
                 r["rail_code"], (r["owner_name"] or "?")[:22], r["start_qty"],
-                r["end_qty"], r["sold_qty"],
+                r["end_qty"], r["removed_qty"], r["sold_qty"],
                 ("%3d%%" % round(r["score"] * 100)) if r["score"] is not None else "  - ",
                 r["points"], "" if r["eligible"] else "  (under %d, not ranked)" % MIN_START))
         for u in result["unscored"]:

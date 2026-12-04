@@ -119,6 +119,7 @@ def rail_form(rail_code: str):
                         "display": request.form.get("display_" + code) or 0,
                         "oldest_tag_week": request.form.get("week_" + code),
                         "oldest_qty": request.form.get("oldest_" + code) or 0,
+                        "removed_oldest_qty": request.form.get("removed_" + code) or 0,
                         "note": request.form.get("note_" + code),
                     }
                 )
