@@ -1008,7 +1008,7 @@ def _render_oldest_tag_view(week: Mapping[str, Any] | None) -> str:
     rails = sorted(week.get("rails") or [], key=lambda rail: rail["rail_code"])
     lines = sorted(
         ((rail, line) for rail in rails for line in rail["line_details"]),
-        key=lambda pair: (-(pair[1]["oldest_qty"] or 0),
+        key=lambda pair: (-(pair[1].get("oldest_now") or 0),
                           pair[0]["rail_code"], pair[1]["line_code"]),
     )
     review = ("Review colour: <strong>{}</strong> (tag week {}). ".format(
@@ -1018,11 +1018,11 @@ def _render_oldest_tag_view(week: Mapping[str, Any] | None) -> str:
     introduction = ("<h3>Oldest tags</h3><p>{}Counts through {}. "
                     "Line quantities use each active register line's latest count "
                     "from the preceding Friday through the selected date. "
-                    "Sold is inferred using the Best Seller Points calculation.</p>").format(
+                    "Oldest now = latest count minus change tags entered from the count date.</p>").format(
         review, escape(str(week["window_end"])))
     line_rows = "".join(
         "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}{}{}"
-        "</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+        "</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
             escape(str(rail["rail_code"])),
             escape(str(line["line_label"])),
             escape(str(rail.get("owner_name") or "Unassigned")),
@@ -1036,34 +1036,36 @@ def _render_oldest_tag_view(week: Mapping[str, Any] | None) -> str:
              if line.get("reported_colour") else
              escape(str(line["oldest_colour"] or "Unknown"))
              if line["count_date"] else "&ndash;"),
-            ("not available" if line.get("reported_colour") else number(line["oldest_qty"])),
-            percent(line["oldest_qty"], line["pieces"]),
+            ("not available" if line.get("reported_colour") else number(line.get("oldest_now"))),
+            percent(line.get("oldest_now"), line["pieces"]),
             number(line["start_qty"]),
+            (escape(str(line["status"])) if line.get("status") else "&ndash;"),
         ) for rail, line in lines
-    ) or '<tr><td colspan="8">No registered lines for this branch.</td></tr>'
+    ) or '<tr><td colspan="9">No registered lines for this branch.</td></tr>'
     total_rows = "".join(
         "<tr><th>{}</th><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
-        "</tr>".format(
+        "<td>{}</td></tr>".format(
             escape(str(rail["rail_code"])),
             escape(str(rail.get("owner_name") or "Unassigned")),
             number(rail["pieces"] if rail["load_date"] else None),
-            number(sum(line["oldest_qty"] or 0 for line in rail["line_details"])
+            number(sum(line.get("oldest_now") or 0 for line in rail["line_details"])
                    if rail["load_date"] and not any(
                        line.get("reported_colour") for line in rail["line_details"])
                    else None),
             number(rail["start_qty"] if rail["lines"] else None),
+            (lambda st: "Not moving" if "Not moving" in st else "Not counted" if "Not counted" in st else "Moving" if "Moving" in st else "Cleared" if st else "&ndash;")([l.get("status") for l in rail["line_details"] if l.get("status")]),
         ) for rail in rails
-    ) or '<tr><td colspan="5">No rail totals available.</td></tr>'
+    ) or '<tr><td colspan="6">No rail totals available.</td></tr>'
     return (
         introduction
         + '<div style="overflow-x:auto"><table style="min-width:1200px"><thead><tr><th>Rail</th><th>Line</th>'
           '<th>Owner</th><th>Total pieces</th><th>Oldest colour</th>'
-          '<th>Oldest qty</th><th>Oldest % of line</th><th>Oldest at week start</th>'
+          '<th>Oldest now</th><th>Oldest % of line</th><th>Oldest at week start</th><th>Status</th>'
           ''
           '</tr></thead><tbody>' + line_rows + '</tbody></table></div>'
         + '<h3>Rail totals</h3><div style="overflow-x:auto"><table><thead><tr>'
-          '<th>Rail</th><th>Owner</th><th>Total pieces</th><th>Oldest qty</th>'
-          '<th>Oldest at week start</th>'
+          '<th>Rail</th><th>Owner</th><th>Total pieces</th><th>Oldest now</th>'
+          '<th>Oldest at week start</th><th>Status</th>'
           '</tr></thead><tbody>'
         + total_rows + '</tbody></table></div>'
     )

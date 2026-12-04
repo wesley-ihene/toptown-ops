@@ -188,7 +188,7 @@ class RailPointsTest(unittest.TestCase):
         self.assertIn("Oldest % of line", html)
         self.assertIn("rail full", html)
         self.assertIn("<td>501 <small>(2026-12-02)</small> <strong>rail full</strong>", html)
-        self.assertIn("<tr><th>R01</th><td>Anna</td><td>501</td><td>6</td><td>10</td></tr>", html)
+        self.assertIn("<tr><th>R01</th><td>Anna</td><td>501</td><td>6</td><td>10</td><td>", html)
         self.assertNotIn("Sold this week", html)
         self.assertLess(html.index("<td>50</td>"), html.index("<td>6</td>"))
         self.assertLess(html.index("Rail totals"), html.index("<details>"))
