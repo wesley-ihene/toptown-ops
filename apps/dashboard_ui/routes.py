@@ -12,6 +12,7 @@ Wave 1 operator vs executive boundary note:
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from html import escape
 import json
 from pathlib import Path
@@ -19,6 +20,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from packages.common.analytics_loader import display_branch_name
+from packages.common.paths import REPO_ROOT
+from packages.appointments import load_register, resolve, week_for
 from packages.learning_store import get_learning_artifact_path, read_latest_learning_artifact
 
 
@@ -29,6 +32,7 @@ def render_dashboard_response(
     selected_branch: str,
     selected_date: str,
     warnings: list[str],
+    root: str | Path | None = None,
 ) -> str:
     """Render the operational dashboard page for one branch/date selection."""
 
@@ -47,6 +51,13 @@ def render_dashboard_response(
     date_options = catalog.get("available_dates") or []
     branch_query = urlencode({"branch": selected_branch, "date": selected_date})
     learning = _load_learning_bundle(selected_date)
+    rail_panel = _render_rail_panel(
+        bundle.get("rail_count"), selected_branch, bundle.get("rail_week"))
+    release_panel = _render_release_panel(
+        bundle.get("stock_release"), selected_date)
+    attendance_panel = _render_attendance_panel(
+        bundle.get("attendance"), selected_date)
+    appointments_panel = _render_appointments_panel(selected_date, root=Path(root) if root is not None else REPO_ROOT)
 
     top_branch = _top_by_operational_score(branch_comparison, highest=True)
     weak_branch = _top_by_operational_score(branch_comparison, highest=False)
@@ -168,6 +179,10 @@ def render_dashboard_response(
       </section>
     </form>
     {_render_warnings(warnings)}
+    {rail_panel}
+    {release_panel}
+    {attendance_panel}
+    {appointments_panel}
     <section class="panel">
       <h2>Operational Overview</h2>
       <div class="card-grid">
@@ -844,3 +859,388 @@ def _top_by_operational_score(comparison: Mapping[str, Any], *, highest: bool) -
         reverse=highest,
     )
     return ordered[0]
+
+
+def _render_appointments_panel(report_date: str, *, root: Path = REPO_ROOT) -> str:
+    register = load_register(root)
+    _, friday = week_for(report_date)
+    branches = ("bena_road", "lae_5th_street", "lae_malaita", "luvalave", "waigani")
+    posts = [post for post in register.get("posts", []) if post.get("prints_on_board")]
+    lines = []
+    expiring = []
+    unnamed = []
+    for branch in branches:
+        cells = []
+        for post_row in posts:
+            post = post_row["post"]
+            state = resolve(register, branch, post, report_date)
+            label = state["label"]
+            cells.append(f"<td>{escape(label)} <small>({escape(state['state'])})</small></td>")
+            if state["state"] == "unnamed":
+                unnamed.append(f"{display_branch_name(branch)}: {post.replace('_', ' ')}")
+            row = state.get("appointment")
+            if state["state"] == "confirmed" and row and row["end_date"] == friday:
+                expiring.append(f"{display_branch_name(branch)}: {post.replace('_', ' ')} — {row['holder_name']}")
+        lines.append(f"<tr><th>{escape(display_branch_name(branch))}</th>{''.join(cells)}</tr>")
+    covers = []
+    for row in register.get("appointments", []):
+        if row["basis"] == "cover" and row["start_date"] <= report_date <= row["end_date"]:
+            days = (date.fromisoformat(row["end_date"]) - date.fromisoformat(report_date)).days + 1
+            covers.append(f"{display_branch_name(row['branch'])}: {row['holder_name']} to {row['end_date']} ({days} day(s) remaining)")
+    def items(values: list[str]) -> str:
+        return "<ul>" + "".join(f"<li>{escape(value)}</li>" for value in values) + "</ul>" if values else "<p>None.</p>"
+    missing = "<p><strong>Appointment export missing. Confirm and export appointments in Capture.</strong></p>" if register.get("missing") else ""
+    return (
+        f'<section class="panel"><h2>Appointments · week ending {escape(friday)}</h2>{missing}'
+        '<p>Weekly confirmations by branch. Appointments never gate filing.</p>'
+        '<table><thead><tr><th>Branch</th>'
+        + ''.join(f"<th>{escape(str(post['label']))}</th>" for post in posts)
+        + '</tr></thead><tbody>'
+        + "".join(lines) + "</tbody></table>"
+        + "<h3>Expiring Friday</h3>" + items(expiring)
+        + "<h3>Unnamed posts</h3>" + items(unnamed)
+        + "<h3>Open cover</h3>" + items(covers)
+        + "<p>Pricing clerk assessment: not assessable — Bale Control records the approver, not the preparer.</p></section>"
+    )
+
+
+def _render_rail_panel(payload: Mapping[str, Any] | None, branch: str,
+                       week: Mapping[str, Any] | None = None) -> str:
+    """Daily Rail & Stock Count: completeness, oldest tags, then exceptions.
+
+    Empty string when the branch has no rail-count artefact, so branches
+    outside the pilot show nothing rather than an empty box.
+    """
+    if not payload:
+        return ""
+    comp = payload.get("completeness") or {}
+    lines = payload.get("lines") or []
+    exceptions = list(payload.get("exceptions") or [])
+    exceptions.extend((week or {}).get("exceptions") or [])
+    posting = payload.get("posting") or {}
+
+    head = "<p><strong>{} of {} lines posted.</strong> Rails posted: {}.</p>".format(
+        comp.get("lines_filed", 0), comp.get("lines_expected", 0),
+        escape(", ".join(comp.get("rails_filed") or [])) or "none",
+    )
+    if comp.get("rails_missing"):
+        head += "<p><strong>Not posted yet:</strong> {}</p>".format(
+            escape(", ".join(comp["rails_missing"])))
+        head += ("<p>Not posted means not yet entered on this site. A rail"
+                 " may have reported by WhatsApp and be waiting on data"
+                 " entry.</p>")
+    if comp.get("lines_filed_on_retired"):
+        head += ("<p><strong>{} line(s) filed against retired register"
+                 " lines</strong> &mdash; these need re-filing against"
+                 " the current register: {}</p>").format(
+            len(comp["lines_filed_on_retired"]),
+            escape(", ".join(
+                "%s %s" % (item.get("rail_code") or "",
+                           item.get("line_code") or "")
+                for item in comp["lines_filed_on_retired"])))
+    if comp.get("unresolved"):
+        head += "<p><strong>Line names needing a decision:</strong> {}</p>".format(
+            escape("; ".join(
+                "%s %s" % (u.get("rail_code") or "", u.get("line_text_raw") or "")
+                for u in comp["unresolved"])))
+    if posting.get("max_lag_days"):
+        head += ("<p>Posting lag: up to {} day(s) between the rail being"
+                 " counted and the count being entered; {} line(s) entered"
+                 " after the day they were counted.</p>").format(
+            posting.get("max_lag_days"), posting.get("lines_posted_late"))
+    if comp.get("on_behalf"):
+        head += "<p>Filed on behalf of: {}</p>".format(
+            escape(", ".join(str(o.get("on_behalf_of") or "")
+                             for o in comp["on_behalf"])))
+
+    if exceptions:
+        rows = "".join(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                escape(str(e.get("kind") or "").replace("_", " ")),
+                escape(str(e.get("rail_code") or "")),
+                escape(str(e.get("line") or "")),
+                escape(_rail_exception_detail(e)),
+            )
+            for e in exceptions
+        )
+        body = ("<table><thead><tr><th>Exception</th><th>Rail</th><th>Line</th>"
+                "<th>Detail</th></tr></thead><tbody>" + rows + "</tbody></table>")
+    else:
+        body = "<p>No exceptions recorded for this day.</p>"
+
+    noted = [item for item in lines if item.get("note")]
+    notes = ""
+    if noted:
+        notes = "<h3>Notes, exactly as written</h3><ul>" + "".join(
+            "<li><strong>{} {}</strong> &mdash; {}</li>".format(
+                escape(str(item.get("rail_code") or "")),
+                escape(str(item.get("line") or "")),
+                escape(str(item.get("note") or "")),
+            )
+            for item in noted
+        ) + "</ul>"
+
+    return (
+        '<section class="panel"><h2>Daily Rail &amp; Stock Count</h2>'
+        + head + _render_oldest_tag_view(week)
+        + '<details><summary>Exceptions ({})</summary>'.format(len(exceptions))
+        + body + '</details>' + notes
+        + "<p>Pieces and oldest quantities are observed counts. Movement is"
+          " inferred and is not a sales figure &mdash; a sale is confirmed at"
+          " the till only.</p></section>"
+    )
+
+
+def _render_oldest_tag_view(week: Mapping[str, Any] | None) -> str:
+    """Render registered lines and rail totals from Best Seller Points data."""
+    if not week:
+        return "<p>Weekly oldest-tag data is unavailable.</p>"
+    if week.get("error"):
+        return "<p>{}</p>".format(escape(str(week["error"])))
+
+    def number(value: Any) -> str:
+        return "&ndash;" if value is None else escape(str(value))
+
+    def percent(numerator: Any, denominator: Any) -> str:
+        return ("{}%".format(round(numerator * 100 / denominator))
+                if numerator is not None and denominator else "&ndash;")
+
+    rails = sorted(week.get("rails") or [], key=lambda rail: rail["rail_code"])
+    lines = sorted(
+        ((rail, line) for rail in rails for line in rail["line_details"]),
+        key=lambda pair: (-(pair[1]["oldest_qty"] or 0),
+                          pair[0]["rail_code"], pair[1]["line_code"]),
+    )
+    review = ("Review colour: <strong>{}</strong> (tag week {}). ".format(
+        escape(str(week["review_colour"])), escape(str(week["review_week_start"])))
+        if week.get("review_week_start") else
+        "No review colour is set for this week; sold figures are unavailable. ")
+    introduction = ("<h3>Oldest tags</h3><p>{}Counts through {}. "
+                    "Line quantities use each active register line's latest count "
+                    "from the preceding Friday through the selected date. "
+                    "Sold is inferred using the Best Seller Points calculation.</p>").format(
+        review, escape(str(week["window_end"])))
+    line_rows = "".join(
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}{}{}"
+        "</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+            escape(str(rail["rail_code"])),
+            escape(str(line["line_label"])),
+            escape(str(rail.get("owner_name") or "Unassigned")),
+            number(line["pieces"]),
+            (" <small>({})</small>".format(escape(str(line["count_date"])))
+             if line["count_date"] else ""),
+            " <strong>rail full</strong>" if line["full"] else "",
+            ("{}: not reported (owner reported {})".format(
+                escape(str(week["review_colour"])),
+                escape(str(line["reported_colour"])))
+             if line.get("reported_colour") else
+             escape(str(line["oldest_colour"] or "Unknown"))
+             if line["count_date"] else "&ndash;"),
+            ("not available" if line.get("reported_colour") else number(line["oldest_qty"])),
+            percent(line["oldest_qty"], line["pieces"]),
+            number(line["start_qty"]),
+        ) for rail, line in lines
+    ) or '<tr><td colspan="8">No registered lines for this branch.</td></tr>'
+    total_rows = "".join(
+        "<tr><th>{}</th><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+        "</tr>".format(
+            escape(str(rail["rail_code"])),
+            escape(str(rail.get("owner_name") or "Unassigned")),
+            number(rail["pieces"] if rail["load_date"] else None),
+            number(sum(line["oldest_qty"] or 0 for line in rail["line_details"])
+                   if rail["load_date"] and not any(
+                       line.get("reported_colour") for line in rail["line_details"])
+                   else None),
+            number(rail["start_qty"] if rail["lines"] else None),
+        ) for rail in rails
+    ) or '<tr><td colspan="5">No rail totals available.</td></tr>'
+    return (
+        introduction
+        + '<div style="overflow-x:auto"><table style="min-width:1200px"><thead><tr><th>Rail</th><th>Line</th>'
+          '<th>Owner</th><th>Total pieces</th><th>Oldest colour</th>'
+          '<th>Oldest qty</th><th>Oldest % of line</th><th>Oldest at week start</th>'
+          ''
+          '</tr></thead><tbody>' + line_rows + '</tbody></table></div>'
+        + '<h3>Rail totals</h3><div style="overflow-x:auto"><table><thead><tr>'
+          '<th>Rail</th><th>Owner</th><th>Total pieces</th><th>Oldest qty</th>'
+          '<th>Oldest at week start</th>'
+          '</tr></thead><tbody>'
+        + total_rows + '</tbody></table></div>'
+    )
+
+
+def _rail_exception_detail(exception: Mapping[str, Any]) -> str:
+    """One short phrase of numbers for a rail-count exception."""
+    if exception.get("kind") == "wrong_oldest_colour":
+        return "{}: not reported (owner reported {})".format(
+            exception.get("review_colour"), exception.get("reported_colour"))
+    if exception.get("increase") is not None:
+        return "+%s since %s (%s to %s)" % (
+            exception.get("increase"), exception.get("since"),
+            exception.get("from"), exception.get("to"),
+        )
+    bits = []
+    if exception.get("oldest_qty") is not None:
+        bits.append("%s of %s pieces on the oldest tag" % (
+            exception.get("oldest_qty"), exception.get("pieces")))
+    elif exception.get("pieces") is not None:
+        bits.append("%s pieces, all on the oldest tag" % exception.get("pieces"))
+    if exception.get("weeks_old") is not None:
+        bits.append("%s weeks old" % exception.get("weeks_old"))
+    return ", ".join(bits)
+
+
+def _render_release_panel(payload: Mapping[str, Any] | None, report_date: str) -> str:
+    """Bales released: the selected day, then the trailing window."""
+    from html import escape
+
+    if not payload:
+        return ""
+    day = payload.get("day")
+    totals = payload.get("totals") or {}
+    window = payload.get("window") or []
+    days = payload.get("days") or len(window)
+
+    table = ""
+    if day:
+        metrics = day.get("metrics") or {}
+        head = (
+            "<p><strong>{} bale(s) released &middot; {} pieces &middot; K{}"
+            "</strong><br>Cost K{} &middot; GP K{} ({}%) &middot; {} kg</p>"
+        ).format(
+            escape(str(metrics.get("bales_released") or 0)),
+            escape(str(metrics.get("total_qty") or 0)),
+            escape(str(metrics.get("total_amount") or "0.00")),
+            escape(str(metrics.get("total_cost") or "0.00")),
+            escape(str(metrics.get("gp_amount") or "0.00")),
+            escape(str(metrics.get("gp_pct") or "0")),
+            escape(str(metrics.get("total_weight_kg") or "0")),
+        )
+        if metrics.get("damaged_quantity"):
+            head += "<p>Damaged: {} piece(s), coverage {}</p>".format(
+                escape(str(metrics.get("damaged_quantity"))),
+                escape(str(metrics.get("damaged_quantity_coverage") or "")),
+            )
+        items = day.get("items") or []
+        if items:
+            rows = "".join(
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+                "<td>{}</td><td>{}</td></tr>".format(
+                    escape(str(item.get("bale_id") or "")),
+                    escape(str(item.get("item_name") or "")),
+                    escape(str(item.get("qty") or 0)),
+                    escape(str(item.get("amount") or "")),
+                    escape(str(item.get("price_per_piece") or "")),
+                    escape(str(item.get("gp_pct") or "")),
+                )
+                for item in items
+            )
+            table = (
+                "<table><thead><tr><th>Bale</th><th>Item</th><th>Pieces</th>"
+                "<th>Amount K</th><th>K/piece</th><th>GP %</th></tr></thead>"
+                "<tbody>" + rows + "</tbody></table>"
+            )
+    else:
+        head = (
+            "<p><strong>No bales released on {}.</strong> An absent record is"
+            " a release of zero, not missing data &mdash; the exporter cannot"
+            " write a zero file.</p>"
+        ).format(escape(str(report_date)))
+
+    wrows = "".join(
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+            escape(str(entry.get("date") or "")),
+            escape(str(entry.get("bales") or 0)),
+            escape(str(entry.get("qty") or 0)),
+            ("%.2f" % entry.get("amount", 0.0)) if entry.get("released") else "no release",
+        )
+        for entry in window
+    )
+    summary = (
+        "<p><strong>Last {} days:</strong> {} bales &middot; {} pieces"
+        " &middot; K{:.2f} &middot; cost K{:.2f} &middot; GP K{:.2f}<br>"
+        "Released on {} of {} days; no release on {}.</p>"
+    ).format(
+        days, totals.get("bales", 0), totals.get("qty", 0),
+        totals.get("amount", 0.0), totals.get("cost", 0.0), totals.get("gp", 0.0),
+        totals.get("days_released", 0), days, totals.get("days_zero", 0),
+    )
+
+    return (
+        '<section class="panel"><h2>Bales Released &mdash; Bale Control</h2>'
+        + head + table + summary
+        + "<table><thead><tr><th>Date</th><th>Bales</th><th>Pieces</th>"
+          "<th>Amount K</th></tr></thead><tbody>" + wrows + "</tbody></table>"
+        + "<p>Released value, cost and GP come from Bale Control at the moment"
+          " of release. A day with no record is a release of zero. No"
+          " release-to-sales ratio is shown here &mdash; that metric is"
+          " specified separately and is not yet approved.</p></section>"
+    )
+
+
+_ATTENDANCE_LABELS = (
+    ("on_time_present_count", "On time"),
+    ("late_count", "Late"),
+    ("off_count", "Off (rostered)"),
+    ("absent_with_notice_count", "Absent, with notice"),
+    ("absent_without_notice_count", "Absent, without notice"),
+    ("sick_count", "Sick"),
+    ("annual_leave_count", "Annual leave"),
+    ("on_suspension_count", "On suspension"),
+    ("legacy_absent_count", "Absent (legacy coding)"),
+)
+
+
+def _render_attendance_panel(payload: Mapping[str, Any] | None, report_date: str) -> str:
+    """Attendance from Capture. Labelled 'staff present', never 'active staff'."""
+    from html import escape
+
+    if not payload:
+        return (
+            '<section class="panel"><h2>Attendance</h2>'
+            "<p><strong>No attendance record filed for {}.</strong></p>"
+            "</section>"
+        ).format(escape(str(report_date)))
+
+    metrics = payload.get("metrics") or {}
+    items = payload.get("items") or []
+
+    head = (
+        "<p><strong>{} on the roster &middot; {} present (includes late)"
+        " &middot; {} off</strong></p>"
+    ).format(
+        escape(str(metrics.get("total_staff_records") or 0)),
+        escape(str(metrics.get("present_count") or 0)),
+        escape(str(metrics.get("off_count") or 0)),
+    )
+
+    rows = "".join(
+        "<tr><td>{}</td><td>{}</td></tr>".format(escape(label), escape(str(metrics.get(key))))
+        for key, label in _ATTENDANCE_LABELS
+        if metrics.get(key)
+    )
+    breakdown = ""
+    if rows:
+        breakdown = ("<table><thead><tr><th>Status</th><th>Staff</th></tr>"
+                     "</thead><tbody>" + rows + "</tbody></table>")
+
+    people = ""
+    if items:
+        people = "<h3>By person</h3><table><thead><tr><th>Staff</th>"
+        people += "<th>Status</th></tr></thead><tbody>" + "".join(
+            "<tr><td>{}</td><td>{}</td></tr>".format(
+                escape(str(item.get("staff_name") or "")),
+                escape(str(item.get("status") or item.get("raw_status") or "")),
+            )
+            for item in items
+        ) + "</tbody></table>"
+
+    return (
+        '<section class="panel"><h2>Attendance &mdash; TopTown Capture</h2>'
+        + head + breakdown + people
+        + "<p><strong>Staff present</strong> counts present plus late, as"
+          " recorded on the attendance form. It is <strong>not</strong> the"
+          " same figure as &ldquo;Active Staff Count&rdquo; further down this"
+          " page, which comes from the retired HR performance form and counts"
+          " on-duty statuses. The two can legitimately differ.</p></section>"
+    )

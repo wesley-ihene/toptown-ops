@@ -99,13 +99,13 @@ def compute_week(connection, branch, week_start, today=None):
         "in_progress": week["week_end"] >= today,
         "rails": [],
         "unscored": [],
+        "exceptions": [],
     }
-    if not review:
-        return result
     rows = connection.execute(
         """
         SELECT rc.rail_code, rc.line_code, rc.count_date,
-               rc.oldest_tag_week, rc.oldest_qty, rc.removed_oldest_qty
+               rc.oldest_tag_week, rc.oldest_qty, rc.removed_oldest_qty,
+               rc.pieces
           FROM rail_count rc
          WHERE rc.branch = ? AND rc.count_date BETWEEN ? AND ?
            AND rc.line_code IS NOT NULL
@@ -120,42 +120,158 @@ def compute_week(connection, branch, week_start, today=None):
     series: dict[tuple, list] = {}
     for row in rows:
         series.setdefault((row["rail_code"], row["line_code"]), []).append(row)
+    removal_rows = connection.execute(
+        "SELECT rail_code, line_code, removal_date, oldest_tag_week, quantity"
+        " FROM rail_oldest_removal WHERE branch = ? AND removal_date BETWEEN ? AND ?",
+        (branch, week_start, window_end),
+    ).fetchall()
+    removals: dict[tuple, list] = {}
+    for row in removal_rows:
+        if row["oldest_tag_week"] == review:
+            removals.setdefault((row["rail_code"], row["line_code"]), []).append(row)
+    colours = dict(connection.execute(
+        "SELECT week_start, colour FROM tag_week_calendar"
+    ).fetchall())
 
+    register = rc.rails(connection, branch)
     per_rail: dict[str, dict] = {}
-    for (rail, line), items in series.items():
-        if rail in excluded_rails(branch):
-            continue
-        start_row = next((r for r in items if r["oldest_tag_week"] == review), None)
-        if start_row is None:
-            if any(r["oldest_tag_week"] and r["oldest_tag_week"] < review
-                   and r["oldest_qty"] > 0 for r in items):
+    for entry in register:
+        rail = entry["rail_code"]
+        per_rail[rail] = {"rail_code": rail, "rail_label": entry["rail_label"],
+                          "owner_name": entry["owner_name"], "start_qty": 0,
+                          "end_qty": 0, "removed_qty": 0, "sold_qty": 0,
+                          "lines": 0, "line_details": [], "pieces": 0,
+                          "load_date": None, "oldest_now": None, "status": "Not counted",
+                          "excluded": rail in excluded_rails(branch)}
+    for entry in register:
+        rail = entry["rail_code"]
+        agg = per_rail[rail]
+        for registered_line in entry["lines"]:
+            line = registered_line["line_code"]
+            items = series.get((rail, line), [])
+            events = removals.get((rail, line), [])
+            detail = {"line_code": line, "line_label": registered_line["line_label"],
+                      "start_qty": None, "end_qty": None, "removed_qty": None,
+                      "sold_qty": None, "score": None, "pieces": None,
+                      "count_date": None, "oldest_qty": None,
+                      "oldest_colour": None, "oldest_now": None,
+                      "status": "Not counted", "flags": [], "full": False}
+            agg["line_details"].append(detail)
+            if not items:
+                continue
+            latest = items[-1]
+            detail["pieces"] = latest["pieces"]
+            detail["count_date"] = latest["count_date"]
+            reported_colour = colours.get(latest["oldest_tag_week"])
+            detail["oldest_colour"] = review_colour
+            if review_colour and reported_colour and reported_colour != review_colour:
+                detail["reported_colour"] = reported_colour
+                result["exceptions"].append({
+                    "kind": "wrong_oldest_colour", "rail_code": rail,
+                    "line": registered_line["line_label"],
+                    "review_colour": review_colour,
+                    "reported_colour": reported_colour,
+                })
+            elif latest["oldest_tag_week"] == review:
+                detail["oldest_qty"] = latest["oldest_qty"]
+            elif review and (latest["oldest_qty"] == 0 or
+                             (latest["oldest_tag_week"] and latest["oldest_tag_week"] > review)):
+                detail["oldest_qty"] = 0
+            if detail["oldest_qty"] is not None:
+                after_count = sum(r["quantity"] for r in events
+                                  if r["removal_date"] >= latest["count_date"])
+                detail["oldest_now"] = max(0, detail["oldest_qty"] - after_count)
+                if after_count > detail["oldest_qty"]:
+                    detail["flags"].append("removed more than counted")
+            detail["full"] = latest["pieces"] > 500
+            agg["pieces"] += latest["pieces"]
+            agg["load_date"] = max(agg["load_date"] or latest["count_date"], latest["count_date"])
+            recent = latest["count_date"] >= (date.fromisoformat(window_end) - timedelta(days=2)).isoformat()
+            if detail["oldest_now"] == 0:
+                detail["status"] = "Cleared"
+            elif not recent or detail["oldest_now"] is None:
+                detail["status"] = "Not counted"
+            else:
+                previous = items[-2] if len(items) > 1 else None
+                if previous and previous["oldest_tag_week"] == review and latest["oldest_tag_week"] == review:
+                    removed_between = sum(r["removed_oldest_qty"] for r in items
+                                          if previous["count_date"] < r["count_date"] <= latest["count_date"])
+                    removed_between += sum(r["quantity"] for r in events
+                                           if previous["count_date"] < r["removal_date"] < latest["count_date"])
+                    moving = previous["oldest_qty"] - latest["oldest_qty"] - removed_between > 0
+                else:
+                    moving = False
+                detail["status"] = "Moving" if moving else "Not moving"
+            if not review or agg["excluded"]:
+                continue
+            if detail.get("reported_colour"):
                 result["unscored"].append({"rail_code": rail, "line_code": line,
-                                           "reason": "an older colour is still on this line"})
-            continue
-        last = items[-1]
-        if last["oldest_tag_week"] == review:
-            end = last["oldest_qty"]
-        elif last["oldest_qty"] == 0 or (
-                last["oldest_tag_week"] and last["oldest_tag_week"] > review):
-            end = 0
-        else:
-            result["unscored"].append({"rail_code": rail, "line_code": line,
-                                       "reason": "oldest tag not reported at end of week"})
-            continue
-        agg = per_rail.setdefault(rail, {"rail_code": rail, "start_qty": 0,
-                                         "end_qty": 0, "removed_qty": 0, "lines": 0})
-        agg["start_qty"] += start_row["oldest_qty"]
-        agg["end_qty"] += end
-        agg["removed_qty"] += sum(
-            r["removed_oldest_qty"] for r in items if r["count_date"] >= week_start
-        )
-        agg["lines"] += 1
+                                           "reason": "wrong oldest colour"})
+                continue
+            first_in_week = next((r for r in items if r["count_date"] >= week_start), None)
+            start_row = (items[0] if items[0]["count_date"] == window_start
+                         and items[0]["oldest_tag_week"] == review else first_in_week)
+            if start_row is None or start_row["oldest_tag_week"] != review:
+                if start_row and start_row["oldest_tag_week"] and start_row["oldest_tag_week"] < review and start_row["oldest_qty"] > 0:
+                    result["unscored"].append({"rail_code": rail, "line_code": line,
+                                               "reason": "an older colour is still on this line"})
+                continue
+            last = items[-1]
+            if last["oldest_tag_week"] == review:
+                end = last["oldest_qty"]
+            elif last["oldest_qty"] == 0 or (
+                    last["oldest_tag_week"] and last["oldest_tag_week"] > review):
+                end = 0
+            else:
+                result["unscored"].append({"rail_code": rail, "line_code": line,
+                                           "reason": "oldest tag not reported at end of week"})
+                continue
+            removed = sum(
+                r["removed_oldest_qty"] for r in items if r["count_date"] >= week_start
+            ) + sum(r["quantity"] for r in events)
+            end = detail["oldest_now"] if detail["oldest_now"] is not None else end
+            raw_sold = start_row["oldest_qty"] - end - removed
+            sold = max(0, raw_sold)
+            if raw_sold < 0 or end > start_row["oldest_qty"]:
+                detail["flags"].append("oldest increased")
+                if end > start_row["oldest_qty"]:
+                    detail["status"] = "Oldest increased"
+            detail.update(start_qty=start_row["oldest_qty"], end_qty=end,
+                          removed_qty=removed, sold_qty=sold,
+                          score=sold / start_row["oldest_qty"] if start_row["oldest_qty"] else None)
+            agg["start_qty"] += start_row["oldest_qty"]
+            agg["end_qty"] += end
+            agg["removed_qty"] += removed
+            agg["sold_qty"] += sold
+            agg["lines"] += 1
 
     owners = _owners(connection, branch)
     rails = []
     for agg in per_rail.values():
-        agg["sold_qty"] = max(0, agg["start_qty"] - agg["end_qty"] - agg["removed_qty"])
-        agg["eligible"] = agg["start_qty"] >= MIN_START
+        details = agg["line_details"]
+        known = [d["oldest_now"] for d in details if d["oldest_now"] is not None]
+        agg["oldest_now"] = sum(known) if len(known) == len(details) and known else None
+        agg["flags"] = sorted({flag for d in details for flag in d["flags"]})
+        if agg["oldest_now"] == 0:
+            agg["status"] = "Cleared"
+        elif agg["oldest_now"] is not None and agg["lines"] and agg["oldest_now"] > agg["start_qty"]:
+            agg["status"] = "Oldest increased"
+        elif any(d["status"] == "Oldest increased" for d in details):
+            agg["status"] = "Oldest increased"
+        elif any(d["status"] == "Not counted" for d in details):
+            agg["status"] = "Not counted"
+        elif any(d["status"] == "Moving" for d in details):
+            agg["status"] = "Moving"
+        else:
+            agg["status"] = "Not moving"
+        if agg["status"] == "Oldest increased" and "oldest increased" not in agg["flags"]:
+            agg["flags"].append("oldest increased")
+        if window_end == week["week_end"] and agg["status"] != "Cleared":
+            agg["flags"].append("change tag missed")
+        for d in details:
+            if window_end == week["week_end"] and d["status"] != "Cleared":
+                d["flags"].append("change tag missed")
+        agg["eligible"] = not agg["excluded"] and agg["lines"] > 0 and agg["start_qty"] >= MIN_START
         agg["score"] = agg["sold_qty"] / agg["start_qty"] if agg["start_qty"] else None
         agg.update(owners.get(agg["rail_code"], {"rail_label": agg["rail_code"],
                                                  "owner_staff_id": None,
@@ -176,6 +292,19 @@ def compute_week(connection, branch, week_start, today=None):
         r["points"] = POINTS[rank - 1] if rank <= len(POINTS) else 0
     rails.sort(key=lambda r: (r["rank"] is None, r["rank"] or 0, r["rail_code"]))
     result["rails"] = rails
+    by_owner = {}
+    for rail in rails:
+        key = rail["owner_staff_id"] or rail["owner_name"] or rail["rail_code"]
+        owner = by_owner.setdefault(key, {"owner_name": rail["owner_name"] or "Unassigned",
+                                          "start_qty": 0, "end_qty": 0, "removed_qty": 0,
+                                          "sold_qty": 0, "points": 0, "rail_codes": []})
+        owner["rail_codes"].append(rail["rail_code"])
+        if not rail["excluded"]:
+            for field in ("start_qty", "end_qty", "removed_qty", "sold_qty", "points"):
+                owner[field] += rail[field]
+    for owner in by_owner.values():
+        owner["score"] = owner["sold_qty"] / owner["start_qty"] if owner["start_qty"] else None
+    result["owners"] = sorted(by_owner.values(), key=lambda o: (-o["points"], o["owner_name"]))
     return result
 
 
