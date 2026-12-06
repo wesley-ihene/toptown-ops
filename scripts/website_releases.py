@@ -35,7 +35,7 @@ OUT_PATH = "/var/www/toptownclothingltd/releases.json"
 LOG_PATH = os.environ.get("WR_LOG", os.path.join(BASE, "reports/website_releases.log"))
 
 PNG = ZoneInfo("Pacific/Port_Moresby")
-WINDOW_DAYS = 7
+WINDOW_DAYS = 14
 RAIL_OFFSET_DAYS = 1
 RELEASE_TIME = "9:00 AM"
 
