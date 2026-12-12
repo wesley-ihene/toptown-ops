@@ -208,7 +208,7 @@ def test_live_run_posts_each_recipient_and_returns_nonzero_on_failure(
 
 
 def _seed_fixture(root: Path, *, missing_current_branch: str | None = None) -> None:
-    owner_path = root / "config" / "branch_owners.yaml"
+    owner_path = root / "config" / "branches.yaml"
     owner_path.parent.mkdir(parents=True, exist_ok=True)
     (owner_path.parent / "branches.yaml").write_text(
         "branches:\n"
@@ -218,14 +218,18 @@ def _seed_fixture(root: Path, *, missing_current_branch: str | None = None) -> N
         "  - slug: lae_5th_street\n",
         encoding="utf-8",
     )
-    owner_path.write_text(
-        "branch_owners:\n"
-        '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'
-        '  bena_road: { supervisor: "Lisah Gane", pricing_clerk: "Erick Tobby" }\n'
-        '  lae_5th_street: { supervisor: "Joycelyn Alu", pricing_clerk: "Goinake Ihene" }\n'
-        '  lae_malaita: { supervisor: "Renate Norman", pricing_clerk: "Kerry Iki" }\n',
-        encoding="utf-8",
-    )
+    _write_json(root / "analytics" / "appointments" / "register.json", {
+        "posts": [{"post": "supervisor", "label": "Supervisor", "prints_on_board": 1},
+                  {"post": "pricing_clerk", "label": "Pricing Clerk", "prints_on_board": 1}],
+        "appointments": [
+        {"branch": branch, "post": post, "holder_name": name, "basis": "substantive",
+         "start_date": "2026-01-01", "end_date": "2026-12-31"}
+        for branch, roles in {
+            "waigani": {"supervisor": "Francis Ano", "pricing_clerk": "Moviyo Alex"},
+            "bena_road": {"supervisor": "Lisah Gane", "pricing_clerk": "Erick Tobby"},
+            "lae_5th_street": {"supervisor": "Joycelyn Alu", "pricing_clerk": "Goinake Ihene"},
+            "lae_malaita": {"supervisor": "Renate Norman", "pricing_clerk": "Kerry Iki"},
+        }.items() for post, name in roles.items()]})
     for offset in range(62, -1, -1):
         report_date = REPORT_DATE - timedelta(days=offset)
         for branch in BRANCHES:

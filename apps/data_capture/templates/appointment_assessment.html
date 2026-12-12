@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Term evidence · TopTown Capture{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('appointments.index') }}">← Appointment register</a></p>
+<h1>Term evidence</h1>
+<p><strong>{{ row.holder_name }}</strong> · {{ row.branch.replace('_', ' ').title() }} · {{ row.post.replace('_', ' ').title() }}<br>{{ row.start_date }} to {{ row.end_date }}</p>
+{% if row.post == 'supervisor' %}
+<table><tbody>
+  <tr><th>Returns filed / due</th><td>{{ evidence.filed }} / {{ evidence.due }}</td></tr>
+  <tr><th>Same-day filings</th><td>{{ evidence.same_day }} / {{ evidence.filed }}</td></tr>
+  <tr><th>Weekly sales vs target</th><td>{{ evidence.sales }}</td></tr>
+  <tr><th>Rail count completeness</th><td>{{ evidence.rail }}</td></tr>
+</tbody></table>
+<p>Counts describe branch records, including batches filed later. They do not establish who caused a gap. Read filing history before any adverse finding.</p>
+{% else %}
+<p>{{ evidence }}</p>
+<p>Account submissions can include records filed on behalf of another counter. Read the underlying rows before assessing performance.</p>
+{% endif %}
+<p>One week is a renewal window, not a performance verdict.</p>
+{% endblock %}

@@ -46,9 +46,10 @@ def test_phase1_contract_has_trends_baselines_thresholds_and_completeness(tmp_pa
     exceptions = {item["kpi_id"]: item for item in waigani["exceptions"]}
     assert exceptions["sales_per_labor_hour"]["owner"] == "Francis Ano"
     assert exceptions["sales_per_labor_hour"]["owner_role"] == "supervisor"
-    assert exceptions["stock_release_to_sales"]["owner"] == "Moviyo Alex"
+    assert exceptions["stock_release_to_sales"]["owner"] == "Pricing process — clerk not assessable"
     assert exceptions["stock_release_to_sales"]["owner_role"] == "pricing_clerk"
-    assert all(f"Waigani — {item['owner']}:" in item["message"] for item in waigani["exceptions"])
+    assert all(f"Waigani — {item['owner']}:" in item["message"] for item in waigani["exceptions"] if item["owner_role"] != "pricing_clerk")
+    assert "not assessable" in exceptions["stock_release_to_sales"]["message"]
     assert payload["top_priority"]["advisory_only"] is True
     assert payload["top_priority"]["message"].startswith("Priority: Waigani — ")
     assert payload["top_priority"]["owner"] in payload["top_priority"]["message"]
@@ -93,7 +94,8 @@ def test_active_vital_few_routes_are_read_only_and_exception_first(tmp_path: Pat
     assert "Cadence" in default_html
     assert "Revenue is not profit" in default_html
     assert "Owner: Francis Ano" in default_html
-    assert "Owner: Moviyo Alex" in default_html
+    assert "Moviyo Alex" in default_html
+    assert "Owner: Pricing process — clerk not assessable" in default_html
 
     full_page = dispatch_http_request(
         method="GET",
@@ -194,18 +196,12 @@ def test_missing_staff_performance_inputs_do_not_create_retired_kpi_gap(tmp_path
     assert payload["top_priority"]["kind"] == "no_exception"
 
 
-@pytest.mark.parametrize(
-    "owner_config",
-    [
-        'branch_owners:\n  another_branch: { pricing_clerk: "Someone" }\n',
-        'branch_owners:\n  waigani: { supervisor: "Francis Ano" }\n',
-    ],
-    ids=["branch_not_configured", "role_not_configured"],
-)
-def test_unknown_branch_or_role_owner_is_unassigned(tmp_path: Path, owner_config: str) -> None:
+def test_unknown_branch_or_role_owner_is_unnamed(tmp_path: Path) -> None:
     _seed_history(tmp_path)
-    config_path = tmp_path / "config" / "branch_owners.yaml"
-    config_path.write_text(owner_config, encoding="utf-8")
+    path = tmp_path / "analytics" / "appointments" / "register.json"
+    register = json.loads(path.read_text(encoding="utf-8"))
+    register["appointments"] = []
+    path.write_text(json.dumps(register), encoding="utf-8")
 
     payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
     waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
@@ -213,24 +209,27 @@ def test_unknown_branch_or_role_owner_is_unassigned(tmp_path: Path, owner_config
         item for item in waigani["exceptions"] if item["kpi_id"] == "stock_release_to_sales"
     )
 
-    assert stock_exception["owner"] == "unassigned"
-    assert "Waigani — unassigned:" in stock_exception["message"]
+    assert stock_exception["owner"] == "Pricing process — clerk not assessable"
+    assert "not assessable" in stock_exception["message"]
+    assert waigani["appointments"]["supervisor"]["state"] == "unnamed"
 
 
-def test_editing_owner_config_changes_displayed_owner(tmp_path: Path) -> None:
+def test_editing_appointment_register_changes_displayed_owner(tmp_path: Path) -> None:
     _seed_history(tmp_path)
-    config_path = tmp_path / "config" / "branch_owners.yaml"
-    config_path.write_text(
-        'branch_owners:\n  waigani: { supervisor: "New Supervisor", pricing_clerk: "New Clerk" }\n',
-        encoding="utf-8",
-    )
+    path = tmp_path / "analytics" / "appointments" / "register.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    for row in payload["appointments"]:
+        if row["branch"] == "waigani":
+            row["holder_name"] = "New Supervisor" if row["post"] == "supervisor" else "New Clerk"
+    path.write_text(json.dumps(payload), encoding="utf-8")
 
     payload = build_phase1_dashboard("2026-03-04", branch="waigani", root=tmp_path)
     waigani = next(scope for scope in payload["branches"] if scope["scope_id"] == "waigani")
     by_id = {item["kpi_id"]: item for item in waigani["exceptions"]}
 
     assert by_id["sales_per_labor_hour"]["owner"] == "New Supervisor"
-    assert by_id["stock_release_to_sales"]["owner"] == "New Clerk"
+    assert by_id["stock_release_to_sales"]["owner"] == "Pricing process — clerk not assessable"
+    assert waigani["appointments"]["pricing_clerk"]["label"] == "New Clerk"
 
 
 def test_excused_only_absence_stays_healthy_above_old_zero_baseline(tmp_path: Path) -> None:
@@ -620,7 +619,7 @@ def _write_attendance(root: Path, *, branch: str, report_date: str, statuses: li
 
 
 def _write_owner_config(root: Path) -> None:
-    path = root / "config" / "branch_owners.yaml"
+    path = root / "config" / "branches.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     (path.parent / "branches.yaml").write_text(
         "branches:\n"
@@ -630,14 +629,18 @@ def _write_owner_config(root: Path) -> None:
         "  - slug: lae_5th_street\n",
         encoding="utf-8",
     )
-    path.write_text(
-        "branch_owners:\n"
-        '  waigani: { supervisor: "Francis Ano", pricing_clerk: "Moviyo Alex" }\n'
-        '  bena_road: { supervisor: "Lisah Gane", pricing_clerk: "Erick Tobby" }\n'
-        '  lae_5th_street: { supervisor: "Joycelyn Alu", pricing_clerk: "Goinake Ihene" }\n'
-        '  lae_malaita: { supervisor: "Renate Norman", pricing_clerk: "Kerry Iki" }\n',
-        encoding="utf-8",
-    )
+    _write_json(root / "analytics" / "appointments" / "register.json", {
+        "posts": [{"post": "supervisor", "label": "Supervisor", "prints_on_board": 1},
+                  {"post": "pricing_clerk", "label": "Pricing Clerk", "prints_on_board": 1}],
+        "appointments": [
+        {"branch": branch, "post": post, "holder_name": name, "basis": "substantive",
+         "start_date": "2026-01-01", "end_date": "2026-12-31"}
+        for branch, roles in {
+            "waigani": {"supervisor": "Francis Ano", "pricing_clerk": "Moviyo Alex"},
+            "bena_road": {"supervisor": "Lisah Gane", "pricing_clerk": "Erick Tobby"},
+            "lae_5th_street": {"supervisor": "Joycelyn Alu", "pricing_clerk": "Goinake Ihene"},
+            "lae_malaita": {"supervisor": "Renate Norman", "pricing_clerk": "Kerry Iki"},
+        }.items() for post, name in roles.items()]})
 
 
 def _write_json(path: Path, payload: dict[str, object]) -> None:

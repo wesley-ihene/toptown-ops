@@ -144,6 +144,9 @@ class CaptureStore:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            connection.executescript(
+                (Path(__file__).resolve().parents[2] / "migrations" / "011_appointments.sql").read_text(encoding="utf-8")
+            )
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(users)")}
             if "must_change_password" not in columns:
                 connection.execute(

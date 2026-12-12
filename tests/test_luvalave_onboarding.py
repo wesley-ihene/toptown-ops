@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import yaml
+from packages.appointments import load_register, resolve
 
 from analytics.ceo_vital_few import build_phase1_dashboard
 from analytics.phase3 import build_branch_comparison
@@ -25,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_luvalave_registry_sections_owners_target_and_fresh_drop_label() -> None:
     records = {record.slug: record for record in configured_branch_records(REPO_ROOT)}
     luvalave = records["luvalave"]
-    owners = yaml.safe_load((REPO_ROOT / "config" / "branch_owners.yaml").read_text())
+    register = load_register(REPO_ROOT)
     targets = yaml.safe_load((REPO_ROOT / "config" / "sales_targets.yaml").read_text())
 
     assert luvalave.display_name == "LuvaLave"
@@ -34,10 +35,8 @@ def test_luvalave_registry_sections_owners_target_and_fresh_drop_label() -> None
     assert luvalave.active_from == date(2026, 8, 12)
     assert "luvalave" in MasterData(REPO_ROOT).branches()
     assert MasterData(REPO_ROOT).section_choices("luvalave") == list(STAFF_PERFORMANCE_SECTIONS)
-    assert owners["branch_owners"]["luvalave"] == {
-        "supervisor": "Nancy Sandeka (Acting)",
-        "pricing_clerk": "Elies Kiea",
-    }
+    assert resolve(register, "luvalave", "supervisor", "2026-11-24")["label"] == "Erick Tobby (Acting)"
+    assert resolve(register, "luvalave", "pricing_clerk", "2026-11-24")["state"] == "unnamed"
     assert targets["weekly_sales_targets"]["luvalave"] == 13000.85
     assert ("luvalave", "[GOROKA – LUVALAVE]") in FRESH_DROP_BRANCHES
 

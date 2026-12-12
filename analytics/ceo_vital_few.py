@@ -22,6 +22,7 @@ from packages.branch_registry import (
     configured_branch_records,
 )
 from packages.common.paths import REPO_ROOT
+from packages.appointments import load_register, resolve
 from scripts.bale_release_notice import pricing_exceptions_for_date
 
 CONTRACT_VERSION = "ceo-kpi.v1"
@@ -131,7 +132,15 @@ def build_phase1_dashboard(
     if selected_branch is not None and selected_branch not in branches:
         raise ValueError(f"branch is not active on {selected_date.isoformat()}: {selected_branch}")
     unexcused_absence_floor = _load_unexcused_absence_floor(base_root)
-    branch_owners = _load_branch_owners(base_root)
+    appointment_register = load_register(base_root)
+    board_posts = [post["post"] for post in appointment_register.get("posts", []) if post.get("prints_on_board")]
+    branch_owners = {
+        branch_slug: {
+            post: resolve(appointment_register, branch_slug, post, selected_date.isoformat())["label"]
+            for post in board_posts
+        }
+        for branch_slug in branches
+    }
     weekly_sales_targets = _load_weekly_sales_targets(base_root)
     dates = [selected_date - timedelta(days=offset) for offset in range(HISTORY_DAYS - 1, -1, -1)]
     branch_series = {
@@ -176,6 +185,16 @@ def build_phase1_dashboard(
     )
     for branch_scope in branch_scopes:
         branch_scope["pricing_exceptions"] = pricing_exceptions.get(branch_scope["scope_id"], [])
+        branch_scope["appointments"] = {
+            post: resolve(appointment_register, branch_scope["scope_id"], post, selected_date.isoformat())
+            for post in board_posts
+        }
+        branch_scope["appointment_completeness"] = {
+            "confirmed": sum(item["state"] == "confirmed" for item in branch_scope["appointments"].values()),
+            "expected": len(board_posts),
+            "items": [f"{post}: {item['state']}" for post, item in branch_scope["appointments"].items()
+                      if item["state"] != "confirmed"],
+        }
     enterprise_scope = _build_scope(
         scope="enterprise",
         scope_id="enterprise",
@@ -193,10 +212,10 @@ def build_phase1_dashboard(
         else [exception for scope in branch_scopes for exception in scope["exceptions"]]
     )
     # Preserve the established single-priority path while the additive KPI remains advisory.
-    priority_pool = [item for item in priority_pool if item["kpi_id"] != "average_basket"]
+    priority_pool = [item for item in priority_pool if item["kpi_id"] not in {"average_basket", "stock_release_to_sales"}]
     if not priority_pool:
         priority_pool = [
-            item for item in enterprise_scope["exceptions"] if item["kpi_id"] != "average_basket"
+            item for item in enterprise_scope["exceptions"] if item["kpi_id"] not in {"average_basket", "stock_release_to_sales"}
         ]
     top_priority = _top_priority(
         priority_pool=priority_pool,
@@ -210,6 +229,7 @@ def build_phase1_dashboard(
         "selected_scope": selected_branch or "enterprise",
         "presentation_only": True,
         "decision_authority": "CEO",
+        "appointment_export_missing": bool(appointment_register.get("missing")),
         "writes_back": False,
         "top_priority": top_priority,
         "enterprise": enterprise_scope,
@@ -265,6 +285,9 @@ def _build_scope(
             owner_role=kpi["owner_role"],
             branch_owners=branch_owners,
         )
+        if kpi["owner_role"] == "pricing_clerk":
+            kpi["owner"] = "Pricing process — clerk not assessable"
+            kpi["assessment_status"] = "not assessable — pricing recorded in Bale Control under the approver's name"
     scoreboard = _build_scoreboard(
         report_date=report_date,
         series=series,
@@ -956,6 +979,8 @@ def _scope_completeness(kpis: list[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def _exception_message(kpi: Mapping[str, Any], *, display_name: str, owner: str) -> str:
+    if kpi.get("owner_role") == "pricing_clerk":
+        return f"{display_name}: stock release to sales breached. Pricing clerk not assessable — Bale Control records the approver, not the preparer."
     if kpi.get("id") == "absence_leave_load":
         count = _whole_number(kpi.get("unexcused_absence_count"))
         return f"{display_name} — {owner}: {count} staff absent without notice."
@@ -995,7 +1020,7 @@ def _top_priority(
         (scope, kpi)
         for scope in scopes
         for kpi in scope["kpis"]
-        if kpi["id"] != "average_basket"
+        if kpi["id"] not in {"average_basket", "stock_release_to_sales"}
         if kpi["data_completeness"]["status"] == "unavailable"
     ]
     if incomplete:
@@ -1184,33 +1209,6 @@ def _load_unexcused_absence_floor(root: Path) -> int:
     return floor
 
 
-def _load_branch_owners(root: Path) -> dict[str, dict[str, str]]:
-    path = root / "config" / "branch_owners.yaml"
-    try:
-        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except FileNotFoundError:
-        return {}
-    except (OSError, yaml.YAMLError) as error:
-        raise ValueError(f"could not read branch owners from {path}") from error
-    if not isinstance(payload, Mapping):
-        raise ValueError("config/branch_owners.yaml must contain a mapping")
-    configured = payload.get("branch_owners") or {}
-    if not isinstance(configured, Mapping):
-        raise ValueError("config/branch_owners.yaml branch_owners must contain a mapping")
-    owners: dict[str, dict[str, str]] = {}
-    for branch, roles in configured.items():
-        if not isinstance(roles, Mapping):
-            raise ValueError(f"branch owner entry for {branch} must contain a mapping")
-        owners[str(branch)] = {}
-        for role, owner in roles.items():
-            if owner is None or (isinstance(owner, str) and not owner.strip()):
-                continue
-            if not isinstance(owner, str):
-                raise ValueError(f"branch owner for {branch}.{role} must be text")
-            owners[str(branch)][str(role)] = owner.strip()
-    return owners
-
-
 def _load_weekly_sales_targets(root: Path) -> dict[str, float | None]:
     path = root / "config" / "sales_targets.yaml"
     try:
@@ -1250,9 +1248,9 @@ def _owner_for_kpi(
         return "CEO"
     roles = branch_owners.get(scope_id)
     if not isinstance(roles, Mapping):
-        return "unassigned"
+        return "unnamed"
     owner = roles.get(owner_role)
-    return str(owner).strip() if isinstance(owner, str) and owner.strip() else "unassigned"
+    return str(owner).strip() if isinstance(owner, str) and owner.strip() else "unnamed"
 
 
 def _load_json(path: Path, *, branch: str, report_date: str) -> dict[str, Any] | None:

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Appointments · TopTown Capture{% endblock %}
+{% block content %}
+<h1>Appointment register</h1>
+<p>Appointments record who held a post. Filing permissions remain with accounts. Terms are confirmed by management; they never renew automatically.</p>
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if saved %}<p role="status">Appointment saved and exported to the board and dashboard.</p>{% endif %}
+<h2>Week of {{ week_start }} to {{ week_end }}</h2>
+<p>Confirm one branch at a time. Names are prefilled from the last confirmed term, but saving requires an affirmative click. A missing term remains unconfirmed until saved.</p>
+{% for branch in branches %}
+<section class="card">
+  <h3>{{ branch.replace('_', ' ').title() }}</h3>
+  <form method="post" action="{{ url_for('appointments.index') }}">
+    <input type="hidden" name="_csrf" value="{{ g.csrf_token }}">
+    <input type="hidden" name="action" value="confirm_week">
+    <input type="hidden" name="branch" value="{{ branch }}">
+    <input type="hidden" name="week_start" value="{{ week_start }}">
+    {% for post in weekly_posts %}
+    {% set state = current[(branch, post.post)] %}
+    <label>{{ post.label }} — {{ state.state }}
+      <input name="{{ post.post }}_name" value="{{ state.appointment.holder_name if state.appointment else '' }}" required>
+    </label>
+    <label>Basis
+      <select name="{{ post.post }}_basis">
+        <option value="substantive" {% if not state.appointment or state.appointment.basis == 'substantive' %}selected{% endif %}>Substantive</option>
+        <option value="acting" {% if state.appointment and state.appointment.basis == 'acting' %}selected{% endif %}>Acting</option>
+      </select>
+    </label>
+    {% endfor %}
+    <button type="submit">Confirm {{ branch.replace('_', ' ').title() }}</button>
+  </form>
+</section>
+{% endfor %}
+<h2>Record an appointment</h2>
+<form method="post" action="{{ url_for('appointments.index') }}">
+  <input type="hidden" name="_csrf" value="{{ g.csrf_token }}">
+  <input type="hidden" name="action" value="appoint">
+  <label>Branch <select name="branch">{% for branch in branches %}<option value="{{ branch }}">{{ branch.replace('_', ' ').title() }}</option>{% endfor %}</select></label>
+  <label>Post <select name="post">{% for post in posts %}<option value="{{ post.post }}">{{ post.label }}</option>{% endfor %}</select></label>
+  <label>Holder's name <input name="holder_name" required></label>
+  <label>Basis <select name="basis"><option value="substantive">Substantive</option><option value="acting">Acting</option><option value="cover">Cover</option><option value="designated_deputy">Designated deputy</option></select></label>
+  <label>Start date <input type="date" name="start_date" required></label>
+  <label>End date <input type="date" name="end_date" required></label>
+  <label>Decision note <input name="decision_note"></label>
+  <button type="submit">Record appointment</button>
+</form>
+<h2>History and early close</h2>
+<p>Shorten an appointment with a dated reason. To extend one, record a new term.</p>
+<table><thead><tr><th>Branch</th><th>Post</th><th>Holder</th><th>Basis</th><th>Term</th><th>Decision</th><th>Close early</th></tr></thead><tbody>
+{% for row in rows %}<tr>
+  <td>{{ row.branch }}</td><td>{{ row.post }}</td><td>{{ row.holder_name }}</td><td>{{ row.basis }}</td>
+  <td>{{ row.start_date }} to {{ row.end_date }}{% if row.post in assessable %}<br><a href="{{ url_for('appointments.assessment', appointment_id=row.appointment_id) }}">Review term evidence</a>{% endif %}</td><td>{{ row.appointed_by }}{% if row.decision_note %}: {{ row.decision_note }}{% endif %}{% if row.closed_reason %}<br>Closed: {{ row.closed_reason }}{% endif %}</td>
+  <td>{% if row.end_date >= today and not row.closed_early_on %}<form method="post" action="{{ url_for('appointments.index') }}">
+    <input type="hidden" name="_csrf" value="{{ g.csrf_token }}"><input type="hidden" name="action" value="close"><input type="hidden" name="branch" value="{{ row.branch }}"><input type="hidden" name="appointment_id" value="{{ row.appointment_id }}">
+    <input type="date" name="closed_early_on" min="{{ row.start_date }}" max="{{ row.end_date }}" required aria-label="Close date">
+    <input name="closed_reason" required aria-label="Reason" placeholder="Reason"><button type="submit">Close</button>
+  </form>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table>
+<p>Pricing clerk assessment: <strong>not assessable</strong> — pricing releases in Bale Control record the approver, not the preparer.</p>
+<h2>Term evidence</h2>
+<p>Open a term from the history above to review its records. A one-week term is a renewal cadence, not a performance verdict.</p>
+{% endblock %}

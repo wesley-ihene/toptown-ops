@@ -133,6 +133,7 @@ def render_vital_few_dashboard(
       <section class="panel"><label for="date">Reporting date</label><select id="date" name="date">{_date_options(available_dates, report_date)}</select></section>
       <section class="panel"><label for="apply">Refresh view</label><button id="apply" type="submit">Apply filters</button></section>
     </form>
+    {_appointment_panel(branches, selected_scope_id, bool(dashboard.get('appointment_export_missing')))}
     {_scoreboard_panel(scoreboard, str(selected_scope.get('display_name') or 'All branches'))}
     <section class="panel priority">
       <div class="priority-icon">01</div>
@@ -159,6 +160,33 @@ def render_vital_few_dashboard(
   </main>
 </body>
 </html>"""
+
+
+def _appointment_panel(branches: list[Mapping[str, Any]], selected_scope_id: str, missing: bool = False) -> str:
+    rows = []
+    gaps = 0
+    for branch in branches:
+        if selected_scope_id != "enterprise" and branch.get("scope_id") != selected_scope_id:
+            continue
+        appointments = branch.get("appointments") or {}
+        for post, state in appointments.items():
+            gaps += state["state"] != "confirmed"
+            note = " · not assessable: Bale Control records the approver, not the preparer" if post == "pricing_clerk" else ""
+            cover_note = ""
+            if state["state"] != "confirmed" and state.get("cover"):
+                cover_note = " · cover: " + ", ".join(
+                    f"{cover['holder_name']} to {cover['end_date']}" for cover in state["cover"])
+            rows.append(
+                f"<tr><td>{escape(str(branch.get('display_name') or branch.get('scope_id')))}</td>"
+                f"<td>{escape(post.replace('_', ' ').title())}</td>"
+                f"<td>{escape(str(state['label']))}{escape(cover_note)}{escape(note)}</td>"
+                f"<td>{escape(str(state['state']))}</td></tr>"
+            )
+    missing_note = '<p><strong>Appointment export missing; confirm and export in Capture.</strong></p>' if missing else ''
+    return (f'<section class="panel"><h2>Appointments at reporting date</h2>{missing_note}<p class="fine">'
+            f'{gaps} appointment confirmation gap(s). Unconfirmed names identify the last confirmed holder and the gap.</p>'
+            '<table><thead><tr><th>Branch</th><th>Post</th><th>Holder</th><th>Status</th></tr></thead><tbody>'
+            + ''.join(rows) + '</tbody></table></section>')
 
 
 def _scoreboard_panel(scoreboard: Mapping[str, Any], scope_name: str) -> str:
@@ -245,7 +273,7 @@ def _kpi_card(kpi: Mapping[str, Any]) -> str:
     inputs = completeness.get("sources_present") if isinstance(completeness.get("sources_present"), Mapping) else {}
     absence_context = _absence_context(kpi)
     return f"""<article class="kpi {escape(state)}">
-      <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(str(kpi.get('domain') or '').replace('_', ' '))}</div><h3>{escape(str(kpi.get('label') or 'Metric'))}</h3><span class="fine"><strong>Owner: {escape(str(kpi.get('owner') or 'unassigned'))}</strong></span></div><span class="badge {escape(state)}">{escape(state)}</span></div>
+      <div class="kpi-head"><div><div class="eyebrow" style="color:var(--muted)">{escape(str(kpi.get('domain') or '').replace('_', ' '))}</div><h3>{escape(str(kpi.get('label') or 'Metric'))}</h3><span class="fine"><strong>Owner: {escape(str(kpi.get('owner') or 'unassigned'))}</strong></span>{'<br><span class="fine">' + escape(str(kpi['assessment_status'])) + '</span>' if kpi.get('assessment_status') else ''}</div><span class="badge {escape(state)}">{escape(state)}</span></div>
       <div class="value">{_format_value(kpi.get('value'), str(kpi.get('unit') or ''))}</div>
       <div class="metric-grid">
         <div class="metric"><span class="meta-label">Trend</span><strong>{direction} {_pct(trend.get('change_pct'))}</strong><span class="fine">vs {escape(str(trend.get('comparison') or 'comparison').replace('_', ' '))}; {trend.get('sample_count', 0)}/{trend.get('expected_sample_count', 0)} samples</span></div>
