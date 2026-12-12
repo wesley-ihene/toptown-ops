@@ -51,3 +51,10 @@ STAFF/*.bak.*
 reports/brief/
 reports/completeness/
 reports/payroll/
+
+# build output and tool caches — untracked 2026-12-12
+node_modules/
+.node_modules.lock
+.output/
+.vercel/
+.grok/
