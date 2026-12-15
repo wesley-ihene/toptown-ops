@@ -22,7 +22,7 @@ from apps.ceo_dashboard_ui.routes import render_ceo_dashboard_response
 from apps.ceo_dashboard_ui.vital_few import render_vital_few_dashboard
 from apps.dashboard_api.routes import route_request as dashboard_route_request
 from apps.taop_ops_api.routes import route_request as taop_ops_route_request
-from apps.dashboard_ui.routes import render_dashboard_response, render_not_found_page, render_partial_dashboard_response
+from apps.dashboard_ui.routes import render_dashboard_response, render_not_found_page
 from analytics.phase5_executive import (
     build_ceo_dashboard,
 )
@@ -224,33 +224,23 @@ def _dashboard_response(
         )
 
     available = _available_daily_products(**selection, root=root)
-    if "branch_daily" not in available:
+    incomplete_day = "branch_daily" not in available
+    if incomplete_day:
         independent = {"rail_count", "pricing_stock_release", "attendance"}
-        if independent.intersection(available):
-            rail_count = _load_rail_count(**selection, root=root)
-            html = render_partial_dashboard_response(
-                branch=selection["branch"],
-                report_date=selection["report_date"],
-                catalog=build_catalog(root=root, branch=selection["branch"]),
-                rail_count=rail_count,
-                stock_release=_load_stock_release(**selection, root=root),
-                attendance=_load_attendance(**selection, root=root),
-                rail_week=_load_rail_week(**selection, root=root) if rail_count else None,
+        if not independent.intersection(available):
+            return _html_response(
+                HTTPStatus.NOT_FOUND,
+                render_not_found_page(
+                    path=path,
+                    branch=selection["branch"],
+                    report_date=selection["report_date"],
+                    missing_product="branch_daily",
+                    available_products=available,
+                ),
             )
-            return _html_response(HTTPStatus.OK, html)
-        return _html_response(
-            HTTPStatus.NOT_FOUND,
-            render_not_found_page(
-                path=path,
-                branch=selection["branch"],
-                report_date=selection["report_date"],
-                missing_product="branch_daily",
-                available_products=available,
-            ),
-        )
 
     bundle = _load_bundle(branch=selection["branch"], report_date=selection["report_date"], root=root)
-    if not any(bundle[key] is not None for key in ("staff", "branch_daily", "section", "branch_comparison")):
+    if not incomplete_day and not any(bundle[key] is not None for key in ("staff", "branch_daily", "section", "branch_comparison")):
         available = _available_daily_products(**selection, root=root)
         return _html_response(
             HTTPStatus.NOT_FOUND,
@@ -264,12 +254,14 @@ def _dashboard_response(
         )
 
     warnings = []
-    for key, label in (
-        ("staff", "Staff Performance"),
-        ("branch_daily", "Sales vs Staffing Efficiency"),
-        ("section", "Section Productivity"),
-        ("branch_comparison", "Branch Comparison"),
-    ):
+    labels = (
+        (("staff", "Staff Performance"), ("section", "Section Productivity"),
+         ("branch_comparison", "Branch Comparison"), ("branch_daily", "Branch daily"))
+        if incomplete_day else
+        (("staff", "Staff Performance"), ("branch_daily", "Sales vs Staffing Efficiency"),
+         ("section", "Section Productivity"), ("branch_comparison", "Branch Comparison"))
+    )
+    for key, label in labels:
         if bundle.get(key) is None:
             warnings.append(f"{label} analytics are missing for the current selection.")
 
@@ -284,6 +276,7 @@ def _dashboard_response(
         selected_date=selection["report_date"],
         warnings=warnings,
         root=root,
+        incomplete_day=incomplete_day,
     )
     return _html_response(HTTPStatus.OK, html)
 

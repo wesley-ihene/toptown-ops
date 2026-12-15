@@ -33,6 +33,7 @@ def render_dashboard_response(
     selected_date: str,
     warnings: list[str],
     root: str | Path | None = None,
+    incomplete_day: bool = False,
 ) -> str:
     """Render the operational dashboard page for one branch/date selection."""
 
@@ -49,6 +50,8 @@ def render_dashboard_response(
     advisory_sample = advisory_sandbox.get("sample") or {}
     branch_options = catalog.get("available_branches") or []
     date_options = catalog.get("available_dates") or []
+    if incomplete_day and selected_date not in date_options:
+        date_options = [selected_date, *date_options]
     branch_query = urlencode({"branch": selected_branch, "date": selected_date})
     learning = _load_learning_bundle(selected_date)
     rail_panel = _render_rail_panel(
@@ -67,6 +70,12 @@ def render_dashboard_response(
         "top_branch": top_branch["branch"] if top_branch else None,
         "weakest_branch": weak_branch["branch"] if weak_branch else None,
     }
+    incomplete_banner = (
+        f'    <div class="warning" role="alert"><strong>Incomplete day — branch_daily not built: '
+        f'no sales form filed for {escape(selected_date)}.</strong></div>\n'
+        if incomplete_day else ""
+    )
+    sales_required = "requires branch_daily" if incomplete_day else None
 
     return f"""<!doctype html>
 <html lang="en">
@@ -164,7 +173,7 @@ def render_dashboard_response(
       <h1>TopTown Operational Dashboard</h1>
       <p>Read-only operator interface over analytics JSON. Branch: {escape(display_branch_name(selected_branch))}. Date: {escape(selected_date)}.</p>
     </header>
-    <form class="toolbar" method="get" action="/dashboard">
+{incomplete_banner}    <form class="toolbar" method="get" action="/dashboard">
       <section class="panel">
         <label for="branch">Branch</label>
         <select id="branch" name="branch">{_render_branch_options(branch_options, selected_branch)}</select>
@@ -327,9 +336,9 @@ def render_dashboard_response(
       <article class="panel">
         <h2>Sales vs Staffing Efficiency View</h2>
         <div class="card-grid">
-          {_metric_card("Gross Sales", branch_daily.get("gross_sales"))}
-          {_metric_card("Traffic", branch_daily.get("traffic"))}
-          {_metric_card("Served", branch_daily.get("served"))}
+          {_metric_card("Gross Sales", sales_required or branch_daily.get("gross_sales"))}
+          {_metric_card("Traffic", sales_required or branch_daily.get("traffic"))}
+          {_metric_card("Served", sales_required or branch_daily.get("served"))}
           {_metric_card("Labor Hours", branch_daily.get("labor_hours"))}
           {_metric_card("Active Staff Count", branch_daily.get("active_staff_count"))}
           {_metric_card("Sales per Active Staff", branch_daily.get("sales_per_active_staff"))}
@@ -446,106 +455,6 @@ def render_not_found_page(*, path: str, branch: str | None, report_date: str | N
   </article>
 </body>
 </html>"""
-
-
-def render_partial_dashboard_response(
-    *,
-    branch: str,
-    report_date: str,
-    catalog: Mapping[str, Any],
-    rail_count: Mapping[str, Any] | None,
-    stock_release: Mapping[str, Any] | None,
-    attendance: Mapping[str, Any] | None,
-    rail_week: Mapping[str, Any] | None = None,
-) -> str:
-    """Show dated source observations without daily trading summaries."""
-    branches = _render_branch_options(catalog.get("available_branches") or [], branch)
-    dates = list(catalog.get("available_dates") or [])
-    if report_date not in dates:
-        dates.insert(0, report_date)
-    date_options = _render_date_options(dates, report_date)
-
-    def row(*values: Any) -> str:
-        return "<tr>" + "".join(f"<td>{escape(str(value)) if value is not None else '—'}</td>" for value in values) + "</tr>"
-
-    def panel(title: str, headers: tuple[str, ...], rows: list[str], filed: bool,
-              extra: str = "") -> str:
-        if not filed:
-            body = "<p>not filed for this date</p>"
-        elif rows:
-            head = "".join(f"<th>{escape(value)}</th>" for value in headers)
-            body = f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
-        else:
-            body = "<p>Filed for this date; no entries recorded.</p>"
-        return f'<section class="panel"><h2>{escape(title)}</h2>{body}{extra}</section>'
-
-    rail_lines = (rail_count or {}).get("lines") or []
-    rail_rows = [
-        row(item.get("rail_code"), item.get("line"), item.get("pieces"),
-            item.get("oldest_qty"), item.get("note"))
-        for item in rail_lines
-    ]
-    if rail_lines:
-        total_pieces = sum(item.get("pieces") or 0 for item in rail_lines)
-        total_oldest = sum(item.get("oldest_qty") or 0 for item in rail_lines)
-        oldest_share = f"{total_oldest / total_pieces:.1%}" if total_pieces else "—"
-        rail_rows.append(row("Total", "All lines", f"{total_pieces:,}",
-                             f"{total_oldest:,}", f"{oldest_share} of pieces"))
-    rail_panel = panel("Daily Rail & Stock Count",
-                       ("Rail", "Line", "Pieces observed", "Oldest quantity observed", "Note"),
-                       rail_rows, rail_count is not None,
-                       _render_oldest_tag_view(rail_week) if rail_count is not None else "")
-
-    release_day = (stock_release or {}).get("day")
-    release_rows = [
-        row(item.get("bale_id"), item.get("item_name"), item.get("qty"))
-        for item in (release_day or {}).get("items") or []
-    ]
-    release_panel = panel("Bales Released — Bale Control",
-                          ("Bale", "Item", "Pieces released"), release_rows,
-                          release_day is not None)
-
-    attendance_rows = [
-        row(item.get("staff_name"), item.get("status") or item.get("raw_status"))
-        for item in (attendance or {}).get("items") or []
-    ]
-    attendance_panel = panel("Attendance", ("Staff", "Status"), attendance_rows,
-                             attendance is not None)
-
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Incomplete day — TopTown Ops Dashboard</title>
-  <style>
-    body {{ margin: 0; font-family: "IBM Plex Sans", "Segoe UI", sans-serif; color: #132238; background: #f5f3ff; }}
-    main {{ max-width: 1240px; margin: 0 auto; padding: 24px 18px 48px; }}
-    .banner {{ background: #7c2d12; color: white; padding: 20px; border-radius: 16px; }}
-    .banner h1 {{ margin: 0 0 8px; }}
-    .banner p {{ margin: 6px 0; }}
-    .toolbar, .panels {{ display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin: 18px 0; }}
-    .panel {{ background: white; border: 1px solid #d8dde5; border-radius: 16px; padding: 18px; overflow-x: auto; }}
-    .filter {{ background: white; border: 1px solid #d8dde5; border-radius: 16px; padding: 18px; }}
-    label {{ display: block; margin-bottom: 6px; }}
-    select, button {{ width: 100%; padding: 10px; font: inherit; }}
-    table {{ width: 100%; border-collapse: collapse; }}
-    th, td {{ text-align: left; padding: 8px; border-bottom: 1px solid #d8dde5; vertical-align: top; }}
-    .suppressed {{ font-weight: 700; }}
-  </style>
-</head>
-<body><main>
-  <div class="banner" role="alert">
-    <h1>Incomplete day — branch_daily not built: no sales form filed for {escape(report_date)}.</h1>
-  </div>
-  <form class="toolbar" method="get" action="/dashboard">
-    <section class="filter"><label for="branch">Branch</label><select id="branch" name="branch">{branches}</select></section>
-    <section class="filter"><label for="date">Date</label><select id="date" name="date">{date_options}</select></section>
-    <section class="filter"><label for="apply">Filters</label><button id="apply" type="submit">Apply Filters</button></section>
-  </form>
-  <div class="panels">{rail_panel}{release_panel}{attendance_panel}</div>
-  <p class="suppressed">Other dashboard panels: requires branch_daily, which is not built for this date.</p>
-</main></body></html>"""
 
 
 def _metric_card(label: str, value: Any) -> str:
