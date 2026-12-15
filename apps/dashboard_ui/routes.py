@@ -456,6 +456,7 @@ def render_partial_dashboard_response(
     rail_count: Mapping[str, Any] | None,
     stock_release: Mapping[str, Any] | None,
     attendance: Mapping[str, Any] | None,
+    rail_week: Mapping[str, Any] | None = None,
 ) -> str:
     """Show dated source observations without daily trading summaries."""
     branches = _render_branch_options(catalog.get("available_branches") or [], branch)
@@ -467,7 +468,8 @@ def render_partial_dashboard_response(
     def row(*values: Any) -> str:
         return "<tr>" + "".join(f"<td>{escape(str(value)) if value is not None else '—'}</td>" for value in values) + "</tr>"
 
-    def panel(title: str, headers: tuple[str, ...], rows: list[str], filed: bool) -> str:
+    def panel(title: str, headers: tuple[str, ...], rows: list[str], filed: bool,
+              extra: str = "") -> str:
         if not filed:
             body = "<p>not filed for this date</p>"
         elif rows:
@@ -475,7 +477,7 @@ def render_partial_dashboard_response(
             body = f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
         else:
             body = "<p>Filed for this date; no entries recorded.</p>"
-        return f'<section class="panel"><h2>{escape(title)}</h2>{body}</section>'
+        return f'<section class="panel"><h2>{escape(title)}</h2>{body}{extra}</section>'
 
     rail_lines = (rail_count or {}).get("lines") or []
     rail_rows = [
@@ -491,7 +493,8 @@ def render_partial_dashboard_response(
                              f"{total_oldest:,}", f"{oldest_share} of pieces"))
     rail_panel = panel("Daily Rail & Stock Count",
                        ("Rail", "Line", "Pieces observed", "Oldest quantity observed", "Note"),
-                       rail_rows, rail_count is not None)
+                       rail_rows, rail_count is not None,
+                       _render_oldest_tag_view(rail_week) if rail_count is not None else "")
 
     release_day = (stock_release or {}).get("day")
     release_rows = [

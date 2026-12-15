@@ -227,13 +227,15 @@ def _dashboard_response(
     if "branch_daily" not in available:
         independent = {"rail_count", "pricing_stock_release", "attendance"}
         if independent.intersection(available):
+            rail_count = _load_rail_count(**selection, root=root)
             html = render_partial_dashboard_response(
                 branch=selection["branch"],
                 report_date=selection["report_date"],
                 catalog=build_catalog(root=root, branch=selection["branch"]),
-                rail_count=_load_rail_count(**selection, root=root),
+                rail_count=rail_count,
                 stock_release=_load_stock_release(**selection, root=root),
                 attendance=_load_attendance(**selection, root=root),
+                rail_week=_load_rail_week(**selection, root=root) if rail_count else None,
             )
             return _html_response(HTTPStatus.OK, html)
         return _html_response(
