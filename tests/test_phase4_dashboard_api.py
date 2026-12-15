@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from analytics import phase4_portal
+from apps.dashboard_ui.routes import render_not_found_page, render_partial_dashboard_response
 from packages.common import analytics_loader
 
 
@@ -233,6 +234,31 @@ def test_dashboard_branch_and_date_filters_handle_partial_and_missing_data(tmp_p
     assert missing_response.status_code == 404
     assert "Analytics Not Found" in missing_html
     assert "branch=bena_road, date=2026-04-09" in missing_html
+
+
+def test_incomplete_dashboard_shows_rail_totals_without_refusal() -> None:
+    html = render_partial_dashboard_response(
+        branch="lae_malaita",
+        report_date="2026-12-14",
+        catalog={"available_branches": [], "available_dates": []},
+        rail_count={"lines": [
+            {"rail_code": "R01", "line": "A", "pieces": 20000, "oldest_qty": 3000},
+            {"rail_code": "R02", "line": "B", "pieces": 479, "oldest_qty": 116},
+        ]},
+        stock_release=None,
+        attendance=None,
+    )
+    assert "Incomplete day — branch_daily not built" in html
+    assert "No dashboard for Lae Malaita" not in html
+    assert "Missing: branch_daily" not in html
+    assert "<td>Total</td><td>All lines</td><td>20,479</td><td>3,116</td><td>15.2% of pieces</td>" in html
+
+    refused = render_not_found_page(
+        path="/dashboard", branch="lae_malaita", report_date="2026-12-14",
+        missing_product="branch_daily",
+    )
+    assert "No dashboard for Lae Malaita on 2026-12-14." in refused
+    assert "Missing: branch_daily" in refused
 
 
 def test_dashboard_handles_invalid_json_as_missing_data(tmp_path: Path) -> None:

@@ -477,11 +477,18 @@ def render_partial_dashboard_response(
             body = "<p>Filed for this date; no entries recorded.</p>"
         return f'<section class="panel"><h2>{escape(title)}</h2>{body}</section>'
 
+    rail_lines = (rail_count or {}).get("lines") or []
     rail_rows = [
         row(item.get("rail_code"), item.get("line"), item.get("pieces"),
             item.get("oldest_qty"), item.get("note"))
-        for item in (rail_count or {}).get("lines") or []
+        for item in rail_lines
     ]
+    if rail_lines:
+        total_pieces = sum(item.get("pieces") or 0 for item in rail_lines)
+        total_oldest = sum(item.get("oldest_qty") or 0 for item in rail_lines)
+        oldest_share = f"{total_oldest / total_pieces:.1%}" if total_pieces else "—"
+        rail_rows.append(row("Total", "All lines", f"{total_pieces:,}",
+                             f"{total_oldest:,}", f"{oldest_share} of pieces"))
     rail_panel = panel("Daily Rail & Stock Count",
                        ("Rail", "Line", "Pieces observed", "Oldest quantity observed", "Note"),
                        rail_rows, rail_count is not None)
@@ -527,8 +534,6 @@ def render_partial_dashboard_response(
 <body><main>
   <div class="banner" role="alert">
     <h1>Incomplete day — branch_daily not built: no sales form filed for {escape(report_date)}.</h1>
-    <p>No dashboard for {escape(display_branch_name(branch))} on {escape(report_date)}.</p>
-    <p>Missing: branch_daily — built from the daily sales form, which was not filed for this date.</p>
   </div>
   <form class="toolbar" method="get" action="/dashboard">
     <section class="filter"><label for="branch">Branch</label><select id="branch" name="branch">{branches}</select></section>
