@@ -448,6 +448,98 @@ def render_not_found_page(*, path: str, branch: str | None, report_date: str | N
 </html>"""
 
 
+def render_partial_dashboard_response(
+    *,
+    branch: str,
+    report_date: str,
+    catalog: Mapping[str, Any],
+    rail_count: Mapping[str, Any] | None,
+    stock_release: Mapping[str, Any] | None,
+    attendance: Mapping[str, Any] | None,
+) -> str:
+    """Show dated source observations without daily trading summaries."""
+    branches = _render_branch_options(catalog.get("available_branches") or [], branch)
+    dates = list(catalog.get("available_dates") or [])
+    if report_date not in dates:
+        dates.insert(0, report_date)
+    date_options = _render_date_options(dates, report_date)
+
+    def row(*values: Any) -> str:
+        return "<tr>" + "".join(f"<td>{escape(str(value)) if value is not None else '—'}</td>" for value in values) + "</tr>"
+
+    def panel(title: str, headers: tuple[str, ...], rows: list[str], filed: bool) -> str:
+        if not filed:
+            body = "<p>not filed for this date</p>"
+        elif rows:
+            head = "".join(f"<th>{escape(value)}</th>" for value in headers)
+            body = f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        else:
+            body = "<p>Filed for this date; no entries recorded.</p>"
+        return f'<section class="panel"><h2>{escape(title)}</h2>{body}</section>'
+
+    rail_rows = [
+        row(item.get("rail_code"), item.get("line"), item.get("pieces"),
+            item.get("oldest_qty"), item.get("note"))
+        for item in (rail_count or {}).get("lines") or []
+    ]
+    rail_panel = panel("Daily Rail & Stock Count",
+                       ("Rail", "Line", "Pieces observed", "Oldest quantity observed", "Note"),
+                       rail_rows, rail_count is not None)
+
+    release_day = (stock_release or {}).get("day")
+    release_rows = [
+        row(item.get("bale_id"), item.get("item_name"), item.get("qty"))
+        for item in (release_day or {}).get("items") or []
+    ]
+    release_panel = panel("Bales Released — Bale Control",
+                          ("Bale", "Item", "Pieces released"), release_rows,
+                          release_day is not None)
+
+    attendance_rows = [
+        row(item.get("staff_name"), item.get("status") or item.get("raw_status"))
+        for item in (attendance or {}).get("items") or []
+    ]
+    attendance_panel = panel("Attendance", ("Staff", "Status"), attendance_rows,
+                             attendance is not None)
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incomplete day — TopTown Ops Dashboard</title>
+  <style>
+    body {{ margin: 0; font-family: "IBM Plex Sans", "Segoe UI", sans-serif; color: #132238; background: #f5f3ff; }}
+    main {{ max-width: 1240px; margin: 0 auto; padding: 24px 18px 48px; }}
+    .banner {{ background: #7c2d12; color: white; padding: 20px; border-radius: 16px; }}
+    .banner h1 {{ margin: 0 0 8px; }}
+    .banner p {{ margin: 6px 0; }}
+    .toolbar, .panels {{ display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin: 18px 0; }}
+    .panel {{ background: white; border: 1px solid #d8dde5; border-radius: 16px; padding: 18px; overflow-x: auto; }}
+    .filter {{ background: white; border: 1px solid #d8dde5; border-radius: 16px; padding: 18px; }}
+    label {{ display: block; margin-bottom: 6px; }}
+    select, button {{ width: 100%; padding: 10px; font: inherit; }}
+    table {{ width: 100%; border-collapse: collapse; }}
+    th, td {{ text-align: left; padding: 8px; border-bottom: 1px solid #d8dde5; vertical-align: top; }}
+    .suppressed {{ font-weight: 700; }}
+  </style>
+</head>
+<body><main>
+  <div class="banner" role="alert">
+    <h1>Incomplete day — branch_daily not built: no sales form filed for {escape(report_date)}.</h1>
+    <p>No dashboard for {escape(display_branch_name(branch))} on {escape(report_date)}.</p>
+    <p>Missing: branch_daily — built from the daily sales form, which was not filed for this date.</p>
+  </div>
+  <form class="toolbar" method="get" action="/dashboard">
+    <section class="filter"><label for="branch">Branch</label><select id="branch" name="branch">{branches}</select></section>
+    <section class="filter"><label for="date">Date</label><select id="date" name="date">{date_options}</select></section>
+    <section class="filter"><label for="apply">Filters</label><button id="apply" type="submit">Apply Filters</button></section>
+  </form>
+  <div class="panels">{rail_panel}{release_panel}{attendance_panel}</div>
+  <p class="suppressed">Other dashboard panels: requires branch_daily, which is not built for this date.</p>
+</main></body></html>"""
+
+
 def _metric_card(label: str, value: Any) -> str:
     rendered = "n/a" if value is None else escape(str(value))
     return f'<section class="panel"><div class="card-label">{escape(label)}</div><div class="card-value">{rendered}</div></section>'

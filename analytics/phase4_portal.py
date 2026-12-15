@@ -22,7 +22,7 @@ from apps.ceo_dashboard_ui.routes import render_ceo_dashboard_response
 from apps.ceo_dashboard_ui.vital_few import render_vital_few_dashboard
 from apps.dashboard_api.routes import route_request as dashboard_route_request
 from apps.taop_ops_api.routes import route_request as taop_ops_route_request
-from apps.dashboard_ui.routes import render_dashboard_response, render_not_found_page
+from apps.dashboard_ui.routes import render_dashboard_response, render_not_found_page, render_partial_dashboard_response
 from analytics.phase5_executive import (
     build_ceo_dashboard,
 )
@@ -223,6 +223,30 @@ def _dashboard_response(
             ),
         )
 
+    available = _available_daily_products(**selection, root=root)
+    if "branch_daily" not in available:
+        independent = {"rail_count", "pricing_stock_release", "attendance"}
+        if independent.intersection(available):
+            html = render_partial_dashboard_response(
+                branch=selection["branch"],
+                report_date=selection["report_date"],
+                catalog=build_catalog(root=root, branch=selection["branch"]),
+                rail_count=_load_rail_count(**selection, root=root),
+                stock_release=_load_stock_release(**selection, root=root),
+                attendance=_load_attendance(**selection, root=root),
+            )
+            return _html_response(HTTPStatus.OK, html)
+        return _html_response(
+            HTTPStatus.NOT_FOUND,
+            render_not_found_page(
+                path=path,
+                branch=selection["branch"],
+                report_date=selection["report_date"],
+                missing_product="branch_daily",
+                available_products=available,
+            ),
+        )
+
     bundle = _load_bundle(branch=selection["branch"], report_date=selection["report_date"], root=root)
     if not any(bundle[key] is not None for key in ("staff", "branch_daily", "section", "branch_comparison")):
         available = _available_daily_products(**selection, root=root)
@@ -406,6 +430,127 @@ def _available_daily_products(
         ("attendance", base / "records" / "structured" / "hr_attendance" / branch),
     )
     return [product for product, folder in sources if (folder / f"{report_date}.json").is_file()]
+
+
+def _load_rail_count(
+    *,
+    branch: str,
+    report_date: str,
+    root: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Read one day's rail-count artefact, or None when absent.
+
+    Deliberately NOT registered in BRANCH_ANALYTICS_PRODUCTS: that dict
+    also drives the available-date catalogue, so a date holding only a
+    rail file would become selectable and then fail this module's own
+    not-found guard.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    from packages.common.paths import REPO_ROOT
+
+    base = _Path(root) if root is not None else _Path(REPO_ROOT)
+    path = base / "analytics" / "rail_count" / branch / f"{report_date}.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _load_attendance(
+    *,
+    branch: str,
+    report_date: str,
+    root: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Attendance for one day, from the structured record.
+
+    Attendance is NOT the retired HR performance form. `present_count`
+    is written as present + late (domain.py:318) and is a different
+    definition from phase3's `active_staff_count`, which counts on-duty
+    statuses in HR performance. The panel labels it "staff present" for
+    that reason, per the 8 November audit.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    from packages.common.paths import REPO_ROOT
+
+    base = _Path(root) if root is not None else _Path(REPO_ROOT)
+    path = (base / "records" / "structured" / "hr_attendance" / branch
+            / ("%s.json" % report_date))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _load_stock_release(
+    *,
+    branch: str,
+    report_date: str,
+    root: str | Path | None = None,
+    days: int = 7,
+) -> dict[str, Any] | None:
+    """Bale releases for one day, plus a trailing window.
+
+    An absent file is a release of ZERO, not missing data: the exporter
+    cannot write a zero file, confirmed by Management 7 November. The
+    window therefore counts days with a release separately from days
+    with none, so a week of three and a week of seven never print the
+    same.
+    """
+    import json
+    from datetime import date as _date, timedelta
+    from pathlib import Path as _Path
+
+    from packages.common.paths import REPO_ROOT
+
+    base = _Path(root) if root is not None else _Path(REPO_ROOT)
+    folder = (base / "records" / "structured_taop_preview"
+              / "pricing_stock_release" / branch)
+    if not folder.exists():
+        return None
+
+    def _read(day: str) -> dict[str, Any] | None:
+        try:
+            return json.loads((folder / ("%s.json" % day)).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    try:
+        end = _date.fromisoformat(report_date)
+    except ValueError:
+        return None
+
+    window: list[dict[str, Any]] = []
+    totals = {"bales": 0, "qty": 0, "amount": 0.0, "cost": 0.0,
+              "gp": 0.0, "days_released": 0, "days_zero": 0}
+    for offset in range(days - 1, -1, -1):
+        day = (end - timedelta(days=offset)).isoformat()
+        payload = _read(day)
+        metrics = (payload or {}).get("metrics") or {}
+        entry = {
+            "date": day,
+            "released": payload is not None,
+            "bales": int(metrics.get("bales_released") or 0),
+            "qty": int(metrics.get("total_qty") or 0),
+            "amount": float(metrics.get("total_amount") or 0),
+        }
+        window.append(entry)
+        totals["bales"] += entry["bales"]
+        totals["qty"] += entry["qty"]
+        totals["amount"] += entry["amount"]
+        totals["cost"] += float(metrics.get("total_cost") or 0)
+        totals["gp"] += float(metrics.get("gp_amount") or 0)
+        if payload is None:
+            totals["days_zero"] += 1
+        else:
+            totals["days_released"] += 1
+
+    return {"day": _read(report_date), "window": window,
+            "totals": totals, "days": days}
 
 
 def _load_bundle(
