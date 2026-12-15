@@ -387,7 +387,9 @@ def render_dashboard_response(
 </html>"""
 
 
-def render_not_found_page(*, path: str, branch: str | None, report_date: str | None) -> str:
+def render_not_found_page(*, path: str, branch: str | None, report_date: str | None,
+                          missing_product: str | None = None,
+                          available_products: list[str] | None = None) -> str:
     """Render one helpful not-found page for dashboard requests."""
 
     filters = []
@@ -396,6 +398,18 @@ def render_not_found_page(*, path: str, branch: str | None, report_date: str | N
     if report_date is not None:
         filters.append(f"date={report_date}")
     filter_text = ", ".join(filters) if filters else "no filters supplied"
+    if missing_product and branch and report_date:
+        detail = (
+            f"<p>No dashboard for {escape(display_branch_name(branch))} on {escape(report_date)}.</p>"
+            "<p><strong>Missing: branch_daily</strong> &mdash; built from the daily sales form, "
+            "which was not filed for this date.</p>"
+        )
+        if available_products:
+            detail += "<p><strong>Available for this date:</strong> " + escape(", ".join(available_products)) + ".</p>"
+        else:
+            detail += "<p>No analytics of any kind for this date.</p>"
+    else:
+        detail = "<p>No analytics outputs matched the requested route and filters.</p>"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -425,7 +439,7 @@ def render_not_found_page(*, path: str, branch: str | None, report_date: str | N
 <body>
   <article>
     <h1>Analytics Not Found</h1>
-    <p>No analytics outputs matched the requested route and filters.</p>
+    {detail}
     <p><strong>Route:</strong> {escape(path)}</p>
     <p><strong>Filters:</strong> {escape(filter_text)}</p>
     <p><a href="/dashboard">Back to dashboard</a></p>

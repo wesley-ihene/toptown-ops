@@ -225,12 +225,15 @@ def _dashboard_response(
 
     bundle = _load_bundle(branch=selection["branch"], report_date=selection["report_date"], root=root)
     if not any(bundle[key] is not None for key in ("staff", "branch_daily", "section", "branch_comparison")):
+        available = _available_daily_products(**selection, root=root)
         return _html_response(
             HTTPStatus.NOT_FOUND,
             render_not_found_page(
                 path=path,
                 branch=selection["branch"],
                 report_date=selection["report_date"],
+                missing_product="branch_daily",
+                available_products=available,
             ),
         )
 
@@ -382,6 +385,27 @@ def _resolve_selection(
         return None
 
     return {"branch": branch, "report_date": report_date}
+
+
+def _available_daily_products(
+    *,
+    branch: str,
+    report_date: str,
+    root: str | Path | None = None,
+) -> list[str]:
+    """Report dated source files without loading analytics or opening Capture."""
+    from packages.common.paths import REPO_ROOT
+
+    base = Path(root) if root is not None else REPO_ROOT
+    sources = (
+        ("branch_daily", base / "analytics" / "branch_daily" / branch),
+        ("staff_daily", base / "analytics" / "staff_daily" / branch),
+        ("section_daily", base / "analytics" / "section_daily" / branch),
+        ("rail_count", base / "analytics" / "rail_count" / branch),
+        ("pricing_stock_release", base / "records" / "structured_taop_preview" / "pricing_stock_release" / branch),
+        ("attendance", base / "records" / "structured" / "hr_attendance" / branch),
+    )
+    return [product for product, folder in sources if (folder / f"{report_date}.json").is_file()]
 
 
 def _load_bundle(
