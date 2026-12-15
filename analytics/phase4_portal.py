@@ -271,12 +271,17 @@ def _dashboard_response(
         if bundle.get(key) is None:
             warnings.append(f"{label} analytics are missing for the current selection.")
 
+    if bundle.get("rail_count"):
+        bundle["rail_week"] = _load_rail_week(
+            branch=selection["branch"], report_date=selection["report_date"], root=root,
+        )
     html = render_dashboard_response(
         bundle=bundle,
         catalog=build_catalog(root=root, branch=selection["branch"]),
         selected_branch=selection["branch"],
         selected_date=selection["report_date"],
         warnings=warnings,
+        root=root,
     )
     return _html_response(HTTPStatus.OK, html)
 
@@ -458,6 +463,34 @@ def _load_rail_count(
         return None
 
 
+def _load_rail_week(*, branch: str, report_date: str,
+                    root: str | Path | None = None) -> dict[str, Any]:
+    """Compute weekly rail movement from Capture, capped at the selected day."""
+    import os
+    import sqlite3
+    from contextlib import closing
+
+    from apps.data_capture import rail_counts, rail_points
+    from packages.common.paths import REPO_ROOT
+
+    base = Path(root) if root is not None else Path(REPO_ROOT)
+    path = (base / "data" / "capture.sqlite3" if root is not None else
+            Path(os.environ.get("TOPTOWN_CAPTURE_DB", str(base / "data" / "capture.sqlite3"))))
+    if not path.is_file():
+        return {"error": "Weekly oldest-tag data is unavailable: Capture database is missing."}
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+            connection.row_factory = sqlite3.Row
+            week = rail_counts.current_week(connection, on=report_date)
+            if week is None:
+                return {"error": "Weekly oldest-tag data is unavailable: no tag week covers this date."}
+            return rail_points.compute_week(
+                connection, branch, week["week_start"], today=report_date,
+            )
+    except sqlite3.Error:
+        return {"error": "Weekly oldest-tag data is unavailable from Capture."}
+
+
 def _load_attendance(
     *,
     branch: str,
@@ -563,6 +596,11 @@ def _load_bundle(
     branch_daily_payload, _ = load_branch_analytics("branch_daily", branch=branch, report_date=report_date, root=root)
     section_payload, _ = load_branch_analytics("section", branch=branch, report_date=report_date, root=root)
     comparison_payload, _ = load_branch_comparison(report_date=report_date, root=root)
+    rail_payload = _load_rail_count(branch=branch, report_date=report_date, root=root)
+    release_payload = _load_stock_release(
+        branch=branch, report_date=report_date, root=root)
+    attendance_payload = _load_attendance(
+        branch=branch, report_date=report_date, root=root)
     return {
         "branch": branch,
         "report_date": report_date,
@@ -572,6 +610,9 @@ def _load_bundle(
         "section": section_payload,
         "section_daily": section_payload,
         "branch_comparison": comparison_payload,
+        "rail_count": rail_payload,
+        "stock_release": release_payload,
+        "attendance": attendance_payload,
         "operator_action_state": build_action_feedback_state(
             report_date,
             branch=branch,
